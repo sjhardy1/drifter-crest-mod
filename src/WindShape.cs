@@ -7,11 +7,55 @@ using Random = UnityEngine.Random;
 
 namespace DrifterCrest;
 
+/// <summary>
+/// Where the wind is drawn: on Hornet's own layer and order, just in front of her. Things in the
+/// scene on the same layer and order are drawn by how close they are, so anything in front of
+/// Hornet, such as the frames of some doorways, is in front of her wind too.
+/// </summary>
+internal static class WindLayer
+{
+    internal static int Layer { get; private set; }
+
+    internal static int Order { get; private set; }
+
+    /// <summary>Takes the layer from Hornet. Runs every time a save is loaded.</summary>
+    internal static void Find(HeroController hc)
+    {
+        if (hc.TryGetComponent(out MeshRenderer hero))
+        {
+            Layer = hero.sortingLayerID;
+            Order = hero.sortingOrder;
+        }
+    }
+
+    /// <summary>How far from the camera the wind is: a little in front of Hornet.</summary>
+    internal static float Z => HeroController.instance ? HeroController.instance.transform.position.z - 0.01f : -0.02f;
+
+    /// <summary>The layer drawn last of all, for wind that blows over everything.</summary>
+    internal static int TopLayer
+    {
+        get
+        {
+            SortingLayer[] layers = SortingLayer.layers;
+            int top = 0, value = int.MinValue;
+            foreach (SortingLayer layer in layers)
+            {
+                if (layer.value > value)
+                {
+                    value = layer.value;
+                    top = layer.id;
+                }
+            }
+            return top;
+        }
+    }
+}
+
 /// <summary>Where walls, floors and ceilings are, so that the wind stops at them.</summary>
 internal static class Walls
 {
     /// <summary>The terrain layers that the hero's own checks use.</summary>
-    private const int TerrainMask = 8448;
+    internal const int TerrainMask = 8448;
 
     private static readonly RaycastHit2D[] _hits = new RaycastHit2D[1];
 
@@ -140,12 +184,15 @@ internal sealed class WindMesh
     private readonly List<int> _triangles = [];
     private readonly Mesh _mesh;
     private readonly MeshRenderer _renderer;
+    private readonly bool _overAll;
+    private float _z = -0.02f;
 
     internal GameObject GameObject { get; }
 
-    /// <param name="behind">Drawn behind Hornet instead of in front of her.</param>
-    internal WindMesh(string name, bool behind = false)
+    /// <param name="overAll">Drawn over everything, instead of just in front of Hornet.</param>
+    internal WindMesh(string name, bool overAll = false)
     {
+        _overAll = overAll;
         GameObject = new GameObject(name);
         Object.DontDestroyOnLoad(GameObject);
         _mesh = new Mesh { name = name };
@@ -153,15 +200,26 @@ internal sealed class WindMesh
         GameObject.AddComponent<MeshFilter>().sharedMesh = _mesh;
         _renderer = GameObject.AddComponent<MeshRenderer>();
         _renderer.sharedMaterial = WindCloud.Material;
-        if (HeroController.instance && HeroController.instance.TryGetComponent(out MeshRenderer hero))
+        Layer();
+    }
+
+    private void Layer()
+    {
+        if (_overAll)
         {
-            _renderer.sortingLayerID = hero.sortingLayerID;
-            _renderer.sortingOrder = hero.sortingOrder + (behind ? -1 : 1);
+            _renderer.sortingLayerID = WindLayer.TopLayer;
+            _renderer.sortingOrder = 30000;
+        }
+        else
+        {
+            _renderer.sortingLayerID = WindLayer.Layer;
+            _renderer.sortingOrder = WindLayer.Order;
         }
     }
 
     internal void Clear()
     {
+        _z = _overAll ? -0.02f : WindLayer.Z;
         _vertices.Clear();
         _uvs.Clear();
         _colours.Clear();
@@ -170,7 +228,7 @@ internal sealed class WindMesh
 
     internal int Vertex(Vector2 position, Vector2 uv, Color colour)
     {
-        _vertices.Add(new Vector3(position.x, position.y, -0.02f));
+        _vertices.Add(new Vector3(position.x, position.y, _z));
         _uvs.Add(uv);
         _colours.Add(colour);
         return _vertices.Count - 1;
@@ -199,6 +257,8 @@ internal sealed class WindMesh
         _mesh.SetTriangles(_triangles, 0);
         _mesh.RecalculateBounds();
         _renderer.sharedMaterial = WindCloud.Material;
+        // Hornet's layer can change between saves.
+        Layer();
     }
 
     internal void Show(bool visible)
@@ -257,7 +317,9 @@ internal sealed class AirRings
         float scale = width / Mathf.Max(sprite!.bounds.size.x, 0.01f);
         t.localScale = new Vector3(scale, scale, 1f);
         t.rotation = Quaternion.Euler(0f, 0f, angle - 90f);
-        t.position = (Vector3)position - t.rotation * Vector3.Scale(sprite.bounds.center, t.localScale) + Vector3.forward * -0.025f;
+        Vector3 centred = (Vector3)position - t.rotation * Vector3.Scale(sprite.bounds.center, t.localScale);
+        centred.z = WindLayer.Z - 0.005f;
+        t.position = centred;
     }
 
     internal void Hide()
@@ -281,7 +343,13 @@ internal sealed class WindColumn : MonoBehaviour
 
     private static readonly List<WindColumn> _pool = [];
 
+    /// <summary>How many strips across a side that's open to the air fades out over.</summary>
+    private const float SoftStrips = 4f;
+
     private readonly float[] _reach = new float[Columns + 1];
+    private readonly float[] _tops = new float[Columns + 1];
+    private readonly float[] _ends = new float[Columns + 1];
+    private readonly bool[] _cut = new bool[Columns + 1];
     private readonly Vector2[] _starts = new Vector2[Columns + 1];
     private readonly Vector2[] _alongs = new Vector2[Columns + 1];
     private WindMesh _mesh = null!;
@@ -392,17 +460,16 @@ internal sealed class WindColumn : MonoBehaviour
             for (int b = 0; b < body; b++)
             {
                 int k = Random.Range(Columns / 8, Columns - Columns / 8 + 1);
-                WindWisps.Emit(_starts[k] + _alongs[k] * (_reach[k] * Random.Range(0.15f, 0.65f)), _alongs[k],
+                WindWisps.Emit(_starts[k] + _alongs[k] * (_ends[k] * Random.Range(0.15f, 0.65f)), _alongs[k],
                     _flow * 0.2f, _width * 0.55f, length * 0.9f, 0.8f);
             }
             if (t > 0.7f)
                 continue;
             // The start, drifting slowly after the rest.
-            WindWisps.Emit(_starts[c] + along * (length * 0.2f), along, _flow * 0.08f, _width * 0.5f, length * 0.7f, 0.7f);
-            bool cut = _reach[c] < _length - 0.05f;
-            if (!cut)
+            WindWisps.Emit(_starts[c] + along * (_tops[c] + length * 0.2f), along, _flow * 0.08f, _width * 0.5f, length * 0.7f, 0.7f);
+            if (!_cut[c])
                 // From where the clouds start to fade out, which is 55-85% of the way along.
-                WindWisps.Emit(_starts[c] + along * (_reach[c] * Random.Range(0.6f, 0.8f)), along, _flow * 0.3f, _width * 0.6f, length, 1f);
+                WindWisps.Emit(_starts[c] + along * (_ends[c] * Random.Range(0.6f, 0.8f)), along, _flow * 0.3f, _width * 0.6f, length, 1f);
         }
     }
 
@@ -436,6 +503,17 @@ internal sealed class WindColumn : MonoBehaviour
             _reach[c] = full > 0f ? Walls.Cast(start, _alongs[c], full) : 0f;
         }
 
+        // Its corners are rounded: each strip starts a little later and ends a little sooner the
+        // nearer it is to a side, on a curve. A strip that hits something stops flat against it.
+        for (int c = 0; c <= Columns; c++)
+        {
+            float a = Mathf.Abs(-1f + 2f * c / Columns);
+            float round = half * (1f - Mathf.Sqrt(Mathf.Max(0f, 1f - a * a)));
+            _cut[c] = _reach[c] < length - 0.05f;
+            _tops[c] = Mathf.Min(round * 0.45f, _reach[c]);
+            _ends[c] = _cut[c] ? _reach[c] : Mathf.Max(_tops[c], Mathf.Min(_reach[c], length - Mathf.Min(round * 0.9f, length * 0.4f)));
+        }
+
         float blown = _timer * _flow * Settings.CloudSpeed.Value;
         float opacity = fade * Settings.CloudOpacity.Value;
 
@@ -449,23 +527,22 @@ internal sealed class WindColumn : MonoBehaviour
                 for (int c = 0; c <= Columns; c++)
                 {
                     float s = -1f + 2f * c / Columns;
-                    float d = _reach[c] * f;
-                    bool cut = _reach[c] < length - 0.05f;
+                    float d = Mathf.Lerp(_tops[c], _ends[c], f);
                     // Soft at its sides, and a little stronger towards them, where there's more
                     // air to see through, so it reads as round.
                     float a = Mathf.Abs(s);
                     float sides = Mathf.Lerp(_core, 1f, a * a) * (1f - Mathf.SmoothStep(0f, 1f, (a - 0.7f) / 0.3f));
                     // Its end is ragged and changes all the time, unless it hit something there.
                     float ragged = 0.55f + 0.3f * Mathf.PerlinNoise(_seed + s * 1.6f, _timer * 2.4f);
-                    float end = cut ? 1f : 1f - Mathf.SmoothStep(0f, 1f, (f - ragged) / (1.02f - ragged));
+                    float end = _cut[c] ? 1f : 1f - Mathf.SmoothStep(0f, 1f, (f - ragged) / (1.02f - ragged));
                     // Its start is soft and ragged too.
                     float soft = 0.1f + 0.15f * Mathf.PerlinNoise(_seed + 7f + s * 1.9f, _timer * 2.4f);
                     float start = Mathf.SmoothStep(0f, 1f, f / soft);
-                    Color colour = new(1f, 1f, 1f, Mathf.Clamp01(opacity * WindCloud.Layers[layer].Alpha * sides * end * start));
+                    float alpha = opacity * WindCloud.Layers[layer].Alpha * sides * end * start * Open(c, d);
                     // Across, the clouds wrap round the cylinder, bunching up towards its edges.
                     float around = Mathf.Asin(Mathf.Clamp(s, -1f, 1f)) / (Mathf.PI / 2f);
                     Vector2 uv = new(WindCloud.U(around, layer), WindCloud.V(-d, -blown, layer, PerUnit) + _seed);
-                    int index = _mesh.Vertex(_starts[c] + _alongs[c] * d, uv, colour);
+                    int index = _mesh.Vertex(_starts[c] + _alongs[c] * d, uv, new Color(1f, 1f, 1f, Mathf.Clamp01(alpha)));
                     if (first < 0)
                         first = index;
                 }
@@ -475,6 +552,24 @@ internal sealed class WindColumn : MonoBehaviour
         _mesh.Apply();
 
         DrawRings(fade, side);
+    }
+
+    /// <summary>
+    /// How much of a point <paramref name="d"/> along strip <paramref name="c"/> shows, by how
+    /// near it is to a strip that has already stopped there. Where a floor cuts some strips
+    /// short and the rest carry on past it, this softens the side that's left open, which would
+    /// otherwise be a hard edge.
+    /// </summary>
+    private float Open(int c, float d)
+    {
+        float nearest = SoftStrips;
+        for (int j = 0; j <= Columns; j++)
+        {
+            float apart = Mathf.Abs(j - c);
+            if (apart < nearest && (d > _ends[j] + 0.02f || d < _tops[j] - 0.02f))
+                nearest = apart;
+        }
+        return Mathf.SmoothStep(0f, 1f, (nearest - 0.5f) / (SoftStrips - 0.5f));
     }
 
     /// <summary>Rings of air carried along the column at the speed of the wind, a little slower.</summary>
@@ -670,7 +765,7 @@ internal static class WindWisps
     internal static void Emit(Vector2 position, Vector2 direction, float speed, float width, float length, float alpha)
     {
         ParticleSystem? system = System;
-        if (!system)
+        if (!system || Walls.Inside(position))
             return;
         Vector2 dir = direction.normalized;
         // The picture's shapes are wide, so lying along the way it drifts they're drawn out into
@@ -679,7 +774,7 @@ internal static class WindWisps
         system!.Emit(
             new ParticleSystem.EmitParams
             {
-                position = new Vector3(position.x, position.y, -0.02f),
+                position = new Vector3(position.x, position.y, WindLayer.Z),
                 velocity = dir * speed * Random.Range(0.7f, 1.3f),
                 startSize3D = new Vector3(length * Random.Range(0.8f, 1.3f), width * Random.Range(0.8f, 1.25f), 1f),
                 startLifetime = Random.Range(0.35f, 0.6f),
@@ -712,6 +807,21 @@ internal static class WindWisps
         ParticleSystem.SizeOverLifetimeModule size = ps.sizeOverLifetime;
         size.enabled = true;
         size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.85f, 1f, 1.3f));
+
+        // Gone as soon as they reach walls, floors or ceilings, which they'd otherwise be drawn
+        // over. Their collision radius reaches out most of their length, so they go before
+        // their ends get into the terrain.
+        ParticleSystem.CollisionModule collision = ps.collision;
+        collision.enabled = true;
+        collision.type = ParticleSystemCollisionType.World;
+        collision.mode = ParticleSystemCollisionMode.Collision2D;
+        collision.collidesWith = Walls.TerrainMask;
+        collision.quality = ParticleSystemCollisionQuality.High;
+        collision.radiusScale = 0.35f;
+        collision.lifetimeLoss = 1f;
+        collision.bounce = 0f;
+        collision.dampen = 1f;
+        collision.enableDynamicColliders = false;
         return ps;
     }
 }

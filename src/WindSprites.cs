@@ -21,11 +21,10 @@ internal static class WindSprites
     {
         Take(hc, Kind.Ring, "Effects/umbrella_inflate_effect/umbrella_float_fx_ring0001");
         Take(hc, Kind.Puff, "Effects/umbrella_inflate_effect/umbrella_float_fx_burst0002");
-        if (hc.TryGetComponent(out MeshRenderer hero))
-        {
-            _layer = hero.sortingLayerID;
-            _order = hero.sortingOrder + 1;
-        }
+        // In front of Hornet, but behind what's in front of her. See WindLayer.
+        WindLayer.Find(hc);
+        _layer = WindLayer.Layer;
+        _order = WindLayer.Order;
     }
 
     /// <summary>
@@ -112,7 +111,7 @@ internal sealed class WindSprite : MonoBehaviour
         float scale = width / Mathf.Max(sprite.bounds.size.x, 0.01f);
         _startScale = new Vector3(scale, scale, 1f);
 
-        transform.SetPositionAndRotation(new Vector3(position.x, position.y, -0.03f), Quaternion.Euler(0f, 0f, angle));
+        transform.SetPositionAndRotation(new Vector3(position.x, position.y, WindLayer.Z - 0.01f), Quaternion.Euler(0f, 0f, angle));
         transform.localScale = _startScale;
         _timer = 0f;
         _duration = Mathf.Max(duration, 0.01f);

@@ -6,12 +6,13 @@ Requires version 1.1 or newer of the game.
 A crest themed around wind. It's available from the start. The needle attacks come with the
 sound of wind, and most with wind you can see, which stops at walls, floors and ceilings like the
 attacks do. It's drawn with the clouds of air of the Far Fields' updrafts: rushing down the
-blasts of air, spinning round the spins and the tornado, and rising in the updrafts.
+blasts of air, spinning round the spins and the tornado, and rising in the updrafts. Bouncing
+off an enemy sends a faint updraft rising across the whole screen, over everything else.
 
 ## Moveset
 
 - **Side attack:** a long, thin thrust. Hitting an enemy while in the air bounces Hornet up, like
-  a down attack.
+  a down attack, and higher than one.
 - **Down attack:** a square blast of air straight down, which stays where it was blown and
   leaves wisps of air behind like the Far Fields' updrafts. Each blast pushes Hornet back up a
   little, less with each one until she lands. Holding the button keeps Hornet floating in place
@@ -21,9 +22,12 @@ blasts of air, spinning round the spins and the tornado, and rising in the updra
 - **Up attack:** a tornado that stays where it appears, rising slowly for 0.9 seconds. It hits
   each enemy inside it 3 times for 0.35x damage. Several can be out at once.
 - **Needle Strike:** one large spin around Hornet, which knocks enemies away from her. Hitting an
-  enemy while in the air bounces her up.
+  enemy while in the air bounces her up, higher than a down attack.
 - **Dash attack:** Beast's leap forwards, with two smaller spins around Hornet. Enemies can't
-  hurt her while she spins, and hitting one bounces her up.
+  hurt her while she spins, and hitting one bounces her up higher than a down attack.
+- **Bouncing:** the side attack, Needle Strike and dash attack bounce Hornet off anything a down
+  attack can: enemies, and objects such as spikes and bounce objects. The down attack bounces off
+  all of these too.
 - **Bind:** for 5 seconds afterwards, the next silk skill costs no silk and is 25% bigger, both
   the way it looks and what it hits. Sharpdart's look is mostly Hornet herself, so only its hitbox
   and burst grow. Rune Rage and Pale Nails are free too, but stay the same size.
@@ -40,11 +44,11 @@ manager. Changes take effect the next time a save is loaded.
 
 - **Needle:** time between attacks, whether bouncing off an enemy sends wind up across the whole
   screen or a column of air under Hornet, how strong and how fast the clouds of air are, how far out
-  the clouds round the spins are, and how many wind streaks the bind's wind makes.
+  the clouds round the spins are, how much higher than a pogo the other attacks bounce Hornet, and how many wind streaks the bind's wind makes.
 - **Side Slash, Down Slash, Tornado, Needle Strike, Dash Slash:** the damage and size of each
   attack. The down attack also has how long to hold before charging, how long the charge takes,
-  how high the charged blast bounces Hornet, and how hard the blasts push her back up. The tornado also has its number of hits,
-  duration and how far it rises.
+  how high the charged blast bounces Hornet, and how hard the blasts push her back up. The
+  tornado also has its number of hits, duration and how far it rises.
 - **Bind:** how long the free silk skill lasts, and how much bigger its hitbox is.
 - **Movement:** how much faster Hornet moves in the air.
 - **Sounds:** which of the game's sounds each attack plays, by name, and their volume. The mod

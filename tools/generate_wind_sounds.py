@@ -1,7 +1,7 @@
 """Synthesises the mod's own wind sounds into Assets/*.wav, for where none of the game's fit.
 
-- wind_whistle: air rushing past with a whistle that rises and falls, for the pogo updraft
-  and the free silk skill.
+- wind_whistle: air rushing past with a soft, low whistle that rises and falls, for the pogo
+  updraft and the free silk skill.
 - wind_gust: a heavy, low blast of air that opens up and dies away, for the down attack. Mostly
   rumble, with only a little hiss on top, so that it isn't shrill.
 
@@ -62,12 +62,15 @@ def whistle():
     n = int(RATE * 0.9)
     rng = np.random.default_rng(3)
     noise = rng.standard_normal(n)
-    body = bandpass(noise, curve(n, [(0, 380), (0.3, 700), (1, 450)]), 0.8)
-    # Two whistles a fifth apart, sweeping up then settling, with a slow wobble.
+    body = bandpass(noise, curve(n, [(0, 300), (0.3, 520), (1, 360)]), 0.7)
+    # A soft whistle, sweeping up then settling, with a slow wobble, and a fainter one a fifth
+    # above it. Kept low, so that it isn't shrill.
     wobble = 1 + 0.03 * np.sin(np.linspace(0, 2 * math.pi * 5, n))
-    sweep = curve(n, [(0, 900), (0.25, 1500), (0.6, 1250), (1, 1000)]) * wobble
-    tone = bandpass(noise, sweep, 22) + 0.5 * bandpass(noise, sweep * 1.5, 26)
-    mix = 0.6 * body / np.abs(body).max() + 0.55 * tone / np.abs(tone).max()
+    sweep = curve(n, [(0, 560), (0.25, 860), (0.6, 740), (1, 600)]) * wobble
+    tone = bandpass(noise, sweep, 18) + 0.2 * bandpass(noise, sweep * 1.5, 22)
+    mix = 0.8 * body / np.abs(body).max() + 0.35 * tone / np.abs(tone).max()
+    # Takes the edge off whatever is left up high.
+    mix = lowpass(lowpass(mix, np.full(n, 1800.0)), np.full(n, 2400.0))
     return mix * envelope(n, 0.12, 1.4)
 
 

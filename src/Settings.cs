@@ -19,6 +19,7 @@ internal static class Settings
     internal static ConfigEntry<float> QuickAttackCooldown = null!;
     internal static ConfigEntry<float> WindAmount = null!;
     internal static ConfigEntry<bool> ScreenWideUpdraft = null!;
+    internal static ConfigEntry<float> PogoHeight = null!;
     internal static ConfigEntry<float> CloudOpacity = null!;
     internal static ConfigEntry<float> CloudSpeed = null!;
     internal static ConfigEntry<float> SpinCloudRadius = null!;
@@ -83,6 +84,9 @@ internal static class Settings
         ScreenWideUpdraft = file.Bind(Needle, "ScreenWideUpdraft", true,
             "When Hornet bounces off an enemy, wind rushes up across the whole screen. "
             + "Turned off, a column of rising air carries her up instead.");
+        PogoHeight = Number(Needle, "PogoHeight", 1.4f, 1f, 3f,
+            "How many times higher than a normal pogo the side thrust, needle strike and dash attack bounce Hornet "
+            + "off what they hit, since she isn't already above it.");
         CloudOpacity = Number(Needle, "CloudOpacity", 1f, 0f, 3f,
             "How strong the clouds of air in the blasts of air, the tornado and the updrafts are. "
             + "They're drawn like the Far Fields' updrafts. With 0 they're invisible.");

@@ -48,14 +48,15 @@ internal sealed class AttackWind : MonoBehaviour
 }
 
 /// <summary>
-/// Makes Hornet bounce up off an enemy that the attack hits while she's in the air, like a
-/// down attack does, with a gust of wind under her.
+/// Makes Hornet bounce up off what the attack hits or touches while she's in the air: anything a
+/// down attack bounces off, enemies and objects alike. She bounces higher than a pogo, since she
+/// isn't already above it, with a gust of wind under her.
 /// </summary>
 internal sealed class WindPogo : MonoBehaviour
 {
     private NailAttackBase _attack = null!;
     private HeroController _hc = null!;
-    private bool _hitInAir, _bounceAtEnd, _waitingForControl;
+    private bool _hitInAir, _bounceAtEnd;
 
     internal void Setup(HeroController hc, NailAttackBase attack)
     {
@@ -68,24 +69,45 @@ internal sealed class WindPogo : MonoBehaviour
 
     private void OnHit(DamageEnemies.HitResponse hit)
     {
-        if (_hitInAir || !DrifterCrestPlugin.Crest.IsEquipped || !_attack.IsDamagerActive || !CanBounceOff(hit))
+        if (PogoRules.BouncesOffHit(hit))
+            BounceOff(hit.Target);
+    }
+
+    private void OnTriggerEnter2D(Collider2D other)
+    {
+        if (!_hitInAir && InAir() && PogoRules.BouncesOffTouch(_attack, other))
+            BounceOff(other.gameObject);
+    }
+
+    private bool InAir() => !_hc.cState.onGround && !_hc.CheckTouchingGround();
+
+    private void BounceOff(GameObject what)
+    {
+        if (_hitInAir || !DrifterCrestPlugin.Crest.IsEquipped || !_attack.IsDamagerActive)
             return;
-        if (_hc.cState.onGround || _hc.CheckTouchingGround() || !_hc.CanCustomRecoil())
+        if (!InAir() || !_hc.CanCustomRecoil())
             return;
 
         _hitInAir = true;
-        Vector2 target = hit.Target.transform.position;
+        Vector2 target = what.transform.position;
         WindSprites.Play(WindSprites.Kind.Puff, target, 0f, 3f, 1.5f, 0.35f);
         WindRing.Play(target, 0.6f, 2f, 0.8f, 0.35f, spin: Random.value < 0.5f ? 1.5f : -1.5f);
 
         // Moves that take control of Hornet bounce her once they give it back, the same way
-        // vanilla dash attacks do, and the wind lifts her then. The dash attack's own FSM asks
-        // for that bounce too, and asking twice still bounces once. Anything else bounces when
-        // the attack stops dealing damage, which for those moves is often after she's bounced.
+        // vanilla dash attacks do, and the wind lifts her then. Anything else bounces when the
+        // attack stops dealing damage, which for those moves is often after she's bounced.
         if (_hc.controlReqlinquished)
         {
             _hc.SetStartWithDownSpikeBounce();
-            _waitingForControl = true;
+            PogoHeight.Queue(Settings.PogoHeight.Value);
+            PogoLift.WaitForControl(_hc);
+            // The dash attack waits for a frame of its animation that the spin doesn't have
+            // before it tells the sprint FSM it hit, so it would only bounce at the end of the
+            // spin, and objects never tell it. Telling it now ends the dash in a bounce at once.
+            if (_attack is DashStabNailAttack)
+                _hc.sprintFSM.SendEvent("DASH HIT");
+            else
+                EndNeedleArt();
         }
         else
         {
@@ -99,40 +121,67 @@ internal sealed class WindPogo : MonoBehaviour
             return;
         _bounceAtEnd = false;
         _hc.AffectedByGravity(true);
+        PogoHeight.Queue(Settings.PogoHeight.Value);
         _hc.DownspikeBounce(false);
         Lift();
-    }
-
-    private void Update()
-    {
-        if (!_waitingForControl)
-            return;
-        if (!_hc.controlReqlinquished)
-        {
-            _waitingForControl = false;
-            Lift();
-        }
-        // Landing first would turn the bounce into a hop off the floor.
-        else if (_hc.CheckTouchingGround())
-        {
-            _hc.CancelQueuedBounces();
-            _waitingForControl = false;
-        }
     }
 
     /// <summary>The wind that carries Hornet up.</summary>
     private void Lift() => Updraft.Play(_hc);
 
-    /// <summary>The same things that down attacks don't bounce off.</summary>
-    private static bool CanBounceOff(DamageEnemies.HitResponse hit)
+    /// <summary>The states of the "Nail Arts" FSM while the needle strike is going.</summary>
+    private static readonly string[] Striking = ["Do Slash", "Do Spin", "Do Lunge", "Lunge Decel", "Set Finished", "Regain Partial Control"];
+
+    private PlayMakerFSM? _nailArts;
+
+    /// <summary>
+    /// The needle strike only gives back control once Hornet's animation has finished, so she'd
+    /// bounce late. This gives it back now, as the dash attack's FSM does when it hits, so she
+    /// bounces at once while the spin plays out around her.
+    /// </summary>
+    private void EndNeedleArt()
     {
-        if (hit.LayerOnHit is PhysLayers.TERRAIN or PhysLayers.SOFT_TERRAIN)
-            return false;
-        GameObject target = hit.Target;
-        if (target.TryGetComponent(out NonBouncer nonBouncer) && nonBouncer.active)
-            return false;
-        // These bounce Hornet themselves.
-        return !target.GetComponent<BounceBalloon>() && hit.Responder is not BouncePod;
+        if (!_nailArts)
+            _nailArts = System.Array.Find(_hc.GetComponents<PlayMakerFSM>(), fsm => fsm.FsmName == "Nail Arts");
+        if (!_nailArts || System.Array.IndexOf(Striking, _nailArts!.ActiveStateName) < 0)
+            return;
+        _hc.AffectedByGravity(true);
+        _nailArts.SetState("Regain Full Control");
+    }
+}
+
+/// <summary>
+/// Waits on Hornet for a move to give back control, to lift her with wind as she bounces. It
+/// lives on Hornet because the attack is often switched off before then.
+/// </summary>
+internal sealed class PogoLift : MonoBehaviour
+{
+    private HeroController _hc = null!;
+    private bool _waiting;
+
+    internal static void WaitForControl(HeroController hc)
+    {
+        if (!hc.TryGetComponent(out PogoLift lift))
+            lift = hc.gameObject.AddComponent<PogoLift>();
+        lift._hc = hc;
+        lift._waiting = true;
+    }
+
+    private void Update()
+    {
+        if (!_waiting)
+            return;
+        if (!_hc.controlReqlinquished)
+        {
+            _waiting = false;
+            Updraft.Play(_hc);
+        }
+        // Landing first would turn the bounce into a hop off the floor.
+        else if (_hc.CheckTouchingGround())
+        {
+            _hc.CancelQueuedBounces();
+            _waiting = false;
+        }
     }
 }
 

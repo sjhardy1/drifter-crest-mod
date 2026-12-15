@@ -54,7 +54,7 @@ internal static class Updraft
             WindFx.Gust(bottom, Vector2.up, Mathf.RoundToInt(8 * strength), 22f * strength, 0.9f * strength, 1.4f);
         }
         WindSprites.Play(WindSprites.Kind.Ring, feet, 0f, 2.2f * strength, 1.9f, 0.35f);
-        WindSounds.Play(Settings.PogoSound, 1.3f * Mathf.Sqrt(strength), pitch: 1.1f - 0.1f * strength);
+        WindSounds.Play(Settings.PogoSound, 0.45f * Mathf.Sqrt(strength), pitch: 1.1f - 0.1f * strength);
     }
 
     private static void PlayVanilla(HeroController hc, float strength)
@@ -87,13 +87,15 @@ internal static class Updraft
 }
 
 /// <summary>
-/// Wind rushing up across the whole screen for a moment: clouds of air rising everywhere that
-/// isn't inside terrain, like a field of the Far Fields' updrafts side by side.
+/// Wind rushing up across the whole screen for a moment: sparse columns of clouds of air rising
+/// everywhere that isn't inside terrain, like a field of the Far Fields' updrafts, drawn over
+/// everything else.
 /// </summary>
 /// <remarks>
-/// The clouds come in columns, the way the texture is drawn. Each overlaps its neighbours by
-/// half and fades out towards its sides, so that together they cover the screen evenly. The
-/// columns stay put in the world, and each has its own timing so that they don't line up.
+/// The clouds come in columns, the way the texture is drawn, on places half a column apart, and
+/// only some of those places have one. Each fades out towards its sides, so neighbours blend
+/// together. The columns stay put in the world, and each has its own timing so that they don't
+/// line up.
 /// </remarks>
 internal sealed class ScreenWind : MonoBehaviour
 {
@@ -101,7 +103,7 @@ internal sealed class ScreenWind : MonoBehaviour
     private const int ColumnSteps = 4;
 
     /// <summary>How strong the clouds are, before CloudOpacity: much fainter than a column of them.</summary>
-    private const float Alpha = 0.5f;
+    private const float Alpha = 0.16f;
 
     private static ScreenWind? _instance;
 
@@ -116,7 +118,7 @@ internal sealed class ScreenWind : MonoBehaviour
             GameObject go = new("Drifter Screen Wind");
             DontDestroyOnLoad(go);
             _instance = go.AddComponent<ScreenWind>();
-            _instance._mesh = new WindMesh("Drifter Screen Wind Picture", behind: true);
+            _instance._mesh = new WindMesh("Drifter Screen Wind Picture", overAll: true);
         }
         ScreenWind wind = _instance!;
         // A bounce while it's still blowing carries on from where it is.

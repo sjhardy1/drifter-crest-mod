@@ -21,8 +21,6 @@ internal sealed class DownGust : FsmStateAction
 
     private enum Phase { Gust, Charge, Gale }
 
-    private static HeroSlashBounceConfig? _bigBounce;
-
     private const string Landed = "ATTACK LANDED", Tinked = "BOUNCE TINKED";
 
     /// <summary>How long a blast keeps pushing Hornet up.</summary>
@@ -44,20 +42,9 @@ internal sealed class DownGust : FsmStateAction
 
     public DownGust() => HandlesOnEvent = true;
 
-    /// <summary>Until when the next bounce is the big one, because the charged blast hit.</summary>
-    private static float _bigBounceUntil = -1f;
-
     /// <summary>Whether the last blast was the charged one.</summary>
     internal static bool LastWasGale { get; private set; }
 
-    internal static void QueueBigBounce() => _bigBounceUntil = Time.time + 1f;
-
-    internal static bool TakeBigBounce()
-    {
-        bool big = Time.time <= _bigBounceUntil;
-        _bigBounceUntil = -1f;
-        return big;
-    }
 
     private static bool AttackHeld => InputHandler.Instance.inputActions.Attack.IsPressed;
 
@@ -79,7 +66,7 @@ internal sealed class DownGust : FsmStateAction
     public override void OnEnter()
     {
         _hc = HeroController.instance;
-        _bigBounceUntil = -1f;
+        PogoHeight.Clear();
         LastWasGale = false;
         SetFsmBool("In Crest Attack", true);
         SetFsmBool("Disabled Animation", true);
@@ -256,21 +243,6 @@ internal sealed class DownGust : FsmStateAction
         if (variable != null)
             variable.Value = value;
     }
-
-    /// <summary>How the charged blast bounces Hornet: like a pogo, but for longer.</summary>
-    internal static HeroSlashBounceConfig BigBounce(HeroController hc)
-    {
-        if (!_bigBounce)
-            _bigBounce = ScriptableObject.CreateInstance<HeroSlashBounceConfig>();
-        HeroSlashBounceConfig normal = HeroSlashBounceConfig.Default;
-        // A pogo rises for the jump steps left after JumpSteps, so starting lower rises for longer.
-        int rise = Mathf.Max(hc.JUMP_STEPS - normal.JumpSteps, 1);
-        int bigRise = Mathf.RoundToInt(rise * Settings.GaleBounce.Value);
-        _bigBounce!.jumpSteps = hc.JUMP_STEPS - bigRise;
-        // Low enough that letting go of jump doesn't cut it short.
-        _bigBounce.jumpedSteps = normal.JumpedSteps - bigRise;
-        return _bigBounce;
-    }
 }
 
 /// <summary>Bounces Hornet off what a blast hit, then hands control back.</summary>
@@ -282,21 +254,11 @@ internal sealed class DownGustBounce : FsmStateAction
         hc.rb2d.linearVelocity = Vector2.zero;
         // The bounce itself happens when the "End" state gives back control.
         hc.SetStartWithDownSpikeBounce();
+        // The charged blast bounces her far higher than a pogo.
         if (DownGust.LastWasGale)
-            DownGust.QueueBigBounce();
+            PogoHeight.Queue(Settings.GaleBounce.Value);
         Updraft.Play(hc, DownGust.LastWasGale ? 1.7f : 1f);
         Finish();
-    }
-}
-
-/// <summary>Swaps in the big bounce when it was the charged blast that hit.</summary>
-[HarmonyPatch(typeof(HeroController), nameof(HeroController.DownspikeBounce))]
-internal static class GaleBouncePatch
-{
-    private static void Prefix(HeroController __instance, ref HeroSlashBounceConfig? bounceConfig)
-    {
-        if (DownGust.TakeBigBounce() && DrifterCrestPlugin.Crest.IsEquipped)
-            bounceConfig = DownGust.BigBounce(__instance);
     }
 }
 

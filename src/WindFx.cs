@@ -23,7 +23,7 @@ internal static class WindFx
         system.Emit(
             new ParticleSystem.EmitParams
             {
-                position = new Vector3(position.x, position.y, -0.02f),
+                position = new Vector3(position.x, position.y, WindLayer.Z),
                 velocity = velocity,
                 startSize3D = new Vector3(size, size * 0.22f, 1f),
                 startLifetime = lifetime * Random.Range(0.8f, 1.2f),
@@ -104,12 +104,9 @@ internal static class WindFx
         renderer.renderMode = ParticleSystemRenderMode.Billboard;
         renderer.material = new Material(Shader.Find("Sprites/Default")) { mainTexture = texture ? texture! : Art.LoadTexture("wind_streak") };
 
-        // Drawn just in front of Hornet.
-        if (HeroController.instance && HeroController.instance.TryGetComponent(out MeshRenderer hero))
-        {
-            renderer.sortingLayerID = hero.sortingLayerID;
-            renderer.sortingOrder = hero.sortingOrder + 1;
-        }
+        // Just in front of Hornet, but behind what's in front of her. See WindLayer.
+        renderer.sortingLayerID = WindLayer.Layer;
+        renderer.sortingOrder = WindLayer.Order;
 
         ps.Play();
         return ps;
@@ -196,7 +193,7 @@ internal sealed class WindSwirl : MonoBehaviour
             float distance = Mathf.Max(offset.magnitude, 0.01f);
             position = _centre + offset / distance * Mathf.Lerp(distance, _radius, 0.15f);
             Vector2 velocity = Tangent(offset) * _speed;
-            _particles[i].position = new Vector3(position.x, position.y, -0.02f);
+            _particles[i].position = new Vector3(position.x, position.y, WindLayer.Z);
             _particles[i].velocity = velocity;
             _particles[i].rotation = WindFx.Facing(velocity);
         }
