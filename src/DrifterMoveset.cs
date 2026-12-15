@@ -228,12 +228,11 @@ internal static class DrifterMoveset
             if (!hc.GetComponent<WindBlessing>())
                 hc.gameObject.AddComponent<WindBlessing>();
 
-            // The thrusts: a whoosh forwards, and a bounce off enemies hit in the air.
+            // The thrusts: a whoosh, and a bounce off enemies hit in the air.
             foreach (Attack side in new[] { moveset.Slash!, moveset.AltSlash!, moveset.WallSlash! })
             {
                 NailAttackBase thrust = Nail(side);
-                // The wall slash points away from the wall, which its object is already turned for.
-                side.GameObject!.AddComponent<AttackWind>().Setup(thrust, Vector2.left, 3.5f);
+                side.GameObject!.AddComponent<AttackWind>().Setup(thrust);
                 side.GameObject!.AddComponent<WindPogo>().Setup(hc, thrust);
             }
 
@@ -264,7 +263,17 @@ internal static class DrifterMoveset
             strike.gameObject.AddComponent<WindPogo>().Setup(hc, strike);
 
             // The dash attack: the same, twice over and smaller.
-            NailAttackBase dash = Nail(moveset.DashSlash!.Steps[0]);
+            DashAttack.Step dashStep = moveset.DashSlash!.Steps[0];
+            NailAttackBase dash = Nail(dashStep);
+            // Needleforge's copy of Beast's dash attack doesn't find Beast's slash sound, and
+            // plays nothing, so it gets the strike's, which is the same one. Set on the audio
+            // source itself: clearing UseVanillaSound makes Needleforge look for a crest named "".
+            AudioSource strikeAudio = Strike.GameObject!.GetComponent<AudioSource>();
+            AudioSource dashAudio = dash.GetComponent<AudioSource>();
+            if (strikeAudio && strikeAudio.clip && dashAudio)
+                dashAudio.clip = strikeAudio.clip;
+            else
+                DrifterCrestPlugin.Log.LogWarning("Couldn't find a sound for the dash attack.");
             SpinOutwards(dash);
             dash.gameObject.AddComponent<AttackSpin>().Setup(dash, Settings.DashSound, spins: 2, time: DrifterAnimations.DashSpinTime, radius: 1.7f * Settings.DashSize.Value);
             dash.gameObject.AddComponent<WindPogo>().Setup(hc, dash);

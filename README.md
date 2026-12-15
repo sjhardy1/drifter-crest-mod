@@ -3,8 +3,10 @@
 A Hollow Knight: Silksong mod that adds a new crest, the Drifter Crest.
 Requires version 1.1 or newer of the game.
 
-A crest themed around wind. It's available from the start. Every needle attack comes with a
-gust of wind, and the wind stops at walls, floors and ceilings like the attacks do.
+A crest themed around wind. It's available from the start. The needle attacks come with the
+sound of wind, and most with wind you can see, which stops at walls, floors and ceilings like the
+attacks do. It's drawn with the clouds of air of the Far Fields' updrafts: rushing down the
+blasts of air, spinning round the spins and the tornado, and rising in the updrafts.
 
 ## Moveset
 
@@ -33,8 +35,9 @@ Start the game once with the mod, then edit
 `BepInEx/config/io.github.sjhardy1.driftercrest.cfg`, or use the config editor of your mod
 manager. Changes take effect the next time a save is loaded.
 
-- **Needle:** time between attacks, how many wind streaks the attacks make, and whether
-  bouncing off an enemy sends wind up across the whole screen or a column of air under Hornet.
+- **Needle:** time between attacks, whether bouncing off an enemy sends wind up across the whole
+  screen or a column of air under Hornet, how strong and how fast the clouds of air are, how far out
+  the clouds round the spins are, and how many wind streaks the bind's wind makes.
 - **Side Slash, Down Slash, Tornado, Needle Strike, Dash Slash:** the damage and size of each
   attack. The down attack also has how long to hold before charging, how long the charge takes
   and how high the charged blast bounces Hornet. The tornado also has its number of hits,

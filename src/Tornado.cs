@@ -8,7 +8,8 @@ namespace DrifterCrest;
 /// <summary>
 /// The up attack: a tornado that appears above Hornet and stays there, rising slowly, and hits
 /// whatever is inside it a few times. The attack itself only deals the damage; this keeps it in
-/// place, makes it last, and draws it as a twisting funnel of air.
+/// place, makes it last, and draws it as a twisting funnel of clouds of air, like the game's
+/// updrafts wound round into a whirlwind.
 /// </summary>
 /// <remarks>
 /// Several can be out at once: attacking again while one is still spinning starts a copy of
@@ -23,6 +24,12 @@ internal sealed class Tornado : MonoBehaviour
     private const int MaxCopies = 5;
 
     private const int Rows = 18, Columns = 16, RingCount = 3;
+
+    /// <summary>How many times a second the clouds go round the funnel.</summary>
+    private const float Spin = 1.5f;
+
+    /// <summary>How much further round the clouds are at the top than at the foot, in turns.</summary>
+    private const float Twist = 0.3f;
 
     private static readonly List<Tornado> _copies = [];
 
@@ -100,7 +107,6 @@ internal sealed class Tornado : MonoBehaviour
         Vector2 bottom = _start;
         WindSprites.Play(WindSprites.Kind.Puff, bottom + Vector2.up * 0.6f * _scale, 0f, 3.2f * _scale, 1.5f, 0.35f);
         WindSprites.Play(WindSprites.Kind.Ring, bottom, 0f, 2.4f * _scale, 1.8f, 0.3f);
-        WindFx.Burst(bottom, 10, 14f);
         Draw();
     }
 
@@ -117,7 +123,6 @@ internal sealed class Tornado : MonoBehaviour
             return;
         }
         Pin();
-        Swirl();
     }
 
     private void LateUpdate()
@@ -155,73 +160,62 @@ internal sealed class Tornado : MonoBehaviour
         _rings?.Hide();
     }
 
-    /// <summary>Streaks of air circling the funnel.</summary>
-    private void Swirl()
-    {
-        for (int i = 0; i < 2; i++)
-        {
-            if (Random.value > 0.7f)
-                continue;
-            float h = Random.value;
-            float halfWidth = Mathf.Lerp(BottomWidth, Width, h) * 0.5f * _scale;
-            Vector2 at = (Vector2)transform.position + Vector2.up * (h * Height * _scale);
-            if (Walls.Inside(at))
-                continue;
-            int side = Random.value < 0.5f ? -1 : 1;
-            // Across the front one way, then round the back the other.
-            float reach = Walls.Cast(at, side > 0 ? Vector2.right : Vector2.left, halfWidth);
-            float speed = Random.Range(22f, 30f) * _scale;
-            WindFx.Emit(at + Vector2.right * (side * reach), new Vector2(-side * speed, 3f), 1.1f * _scale,
-                Mathf.Max(0.08f, 1.6f * reach / speed), 0.9f);
-        }
-    }
-
     /// <summary>
     /// The funnel: rings of air from its narrow foot to its wide top, seen from a little above,
     /// so that each curves down across the front and up across the back. Each sways and swells
-    /// on its own so that the funnel twists, with the streaks on the front and back going round
-    /// opposite ways. Each ring is cut short by walls, and the funnel by a ceiling.
+    /// on its own so that the funnel twists. The clouds go round it once a lap of the texture,
+    /// so they meet themselves without a seam, across the front one way and the back the other.
+    /// Its top is ragged and keeps changing. Each ring is cut short by walls, and the funnel by
+    /// a ceiling.
     /// </summary>
     private void Draw()
     {
         if (!IsSpinning)
             return;
         float t = _timer / _duration;
-        float fade = Mathf.Clamp01(t / 0.1f) * Mathf.Clamp01((1f - t) / 0.2f);
+        float fade = Mathf.Clamp01(t / 0.1f) * Mathf.Clamp01((1f - t) / 0.2f) * Settings.CloudOpacity.Value;
         Vector2 bottom = transform.position;
         float height = Height * _scale;
         float ceiling = Walls.Inside(bottom) ? 0f : Walls.Cast(bottom, Vector2.up, height);
+        float turned = _timer * Spin * Settings.CloudSpeed.Value;
 
         _mesh.Clear();
-        for (int layer = 0; layer < 2; layer++)
+        for (int layer = 0; layer < WindCloud.Layers.Length; layer++)
         {
-            bool front = layer == 1;
-            int first = -1;
-            for (int r = 0; r <= Rows; r++)
+            for (int side = 0; side < 2; side++)
             {
-                float h = r / (float)Rows;
-                Ring(h, ceiling, out Vector2 centre, out float half, out float left, out float right, out float rowAlpha);
-                // How round the rings look: their depth, seen from slightly above.
-                float depth = half * 0.24f;
-                for (int c = 0; c <= Columns; c++)
+                bool front = side == 1;
+                int first = -1;
+                for (int r = 0; r <= Rows; r++)
                 {
-                    // Round the front from left to right, or round the back.
-                    float angle = front ? Mathf.PI - Mathf.PI * c / Columns : Mathf.PI + Mathf.PI * c / Columns;
-                    float across = Mathf.Cos(angle);
-                    float x = Mathf.Clamp(centre.x + across * half, centre.x - left, centre.x + right);
-                    float y = centre.y - Mathf.Sin(angle) * depth;
-                    // A soft, bright rim at the sides; patchy all over.
-                    float a = Mathf.Abs(across);
-                    float rim = Mathf.Lerp(0.3f, 1f, a * a * a) * (1f - Mathf.SmoothStep(0f, 1f, (a - 0.9f) / 0.1f) * 0.6f);
-                    float patch = Mathf.Lerp(0.4f, 1.25f, Mathf.PerlinNoise(_seed + c * 0.37f + layer * 7f, _timer * 3f + h * 2.2f));
-                    float alpha = fade * rowAlpha * rim * patch * (front ? 0.8f : 0.35f);
-                    Vector2 uv = new(angle / Mathf.PI + _timer * 2.4f + h * 0.7f + _seed, (y - bottom.y) / 2.6f + layer * 0.37f);
-                    int index = _mesh.Vertex(new Vector2(x, y), uv, new Color(1f, 1f, 1f, alpha));
-                    if (first < 0)
-                        first = index;
+                    float h = r / (float)Rows;
+                    Ring(h, ceiling, out Vector2 centre, out float half, out float left, out float right, out float rowAlpha);
+                    // How round the rings look: their depth, seen from slightly above.
+                    float depth = half * 0.24f;
+                    for (int c = 0; c <= Columns; c++)
+                    {
+                        // Round the front from left to right, or round the back.
+                        float angle = front ? Mathf.PI - Mathf.PI * c / Columns : Mathf.PI + Mathf.PI * c / Columns;
+                        float across = Mathf.Cos(angle);
+                        float x = Mathf.Clamp(centre.x + across * half, centre.x - left, centre.x + right);
+                        float y = centre.y - Mathf.Sin(angle) * depth;
+                        // Soft at the sides, a little stronger towards them.
+                        float a = Mathf.Abs(across);
+                        float rim = Mathf.Lerp(0.6f, 1f, a * a) * (1f - Mathf.SmoothStep(0f, 1f, (a - 0.85f) / 0.15f) * 0.7f);
+                        float ragged = 0.62f + 0.28f * Mathf.PerlinNoise(_seed + angle * 0.7f, _timer * 2.2f);
+                        float top = 1f - Mathf.SmoothStep(0f, 1f, (h - ragged) / (1.02f - ragged));
+                        float alpha = fade * rowAlpha * rim * top * (front ? 0.95f : 0.45f) * WindCloud.Layers[layer].Alpha;
+                        // Along the clouds is round the funnel, one lap of the texture a lap of it.
+                        float lap = angle / (2f * Mathf.PI) - h * Twist;
+                        Vector2 uv = new(WindCloud.U(h * 1.6f - 0.8f, layer),
+                            (lap - turned * WindCloud.Layers[layer].Speed) + WindCloud.Layers[layer].Offset + _seed);
+                        int index = _mesh.Vertex(new Vector2(x, y), uv, new Color(1f, 1f, 1f, alpha));
+                        if (first < 0)
+                            first = index;
+                    }
                 }
+                _mesh.Grid(first, Rows + 1, Columns + 1);
             }
-            _mesh.Grid(first, Rows + 1, Columns + 1);
         }
         _mesh.Apply();
 

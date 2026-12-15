@@ -20,20 +20,15 @@ internal sealed class HiddenSprite : MonoBehaviour
     }
 }
 
-/// <summary>The whoosh and the streaks of wind that come with a needle attack.</summary>
+/// <summary>The whoosh that comes with a thrust.</summary>
 internal sealed class AttackWind : MonoBehaviour
 {
     private NailAttackBase _attack = null!;
-    private Vector2 _direction;
-    private float _reach, _volume;
+    private float _volume;
 
-    /// <param name="direction">Which way the wind blows, in the attack's own space: negative X is forwards.</param>
-    /// <param name="reach">How far along that the streaks start, in the attack's own space.</param>
-    internal void Setup(NailAttackBase attack, Vector2 direction, float reach, float volume = 1.2f)
+    internal void Setup(NailAttackBase attack, float volume = 1.2f)
     {
         _attack = attack;
-        _direction = direction;
-        _reach = reach;
         _volume = volume;
         attack.AttackStarting += Blow;
     }
@@ -43,22 +38,6 @@ internal sealed class AttackWind : MonoBehaviour
         if (!DrifterCrestPlugin.Crest.IsEquipped)
             return;
         WindSounds.Play(Settings.AttackSound, _volume, pitch: 1.2f, pitchVariance: 0.1f);
-        Vector2 dir = transform.TransformDirection(_direction).normalized;
-        Vector2 side = new(-dir.y, dir.x);
-        Vector2 start = HeroController.instance.transform.position;
-        // How far the attack reaches in the world, with its scale.
-        float reach = ((Vector2)transform.TransformVector(_direction.normalized * _reach)).magnitude;
-        // Streaks of air rushing out from Hornet alongside the thrust, all parallel to it, at
-        // different heights, and gone by about the time they reach its tip.
-        int count = WindFx.Scaled(8);
-        for (int i = 0; i < count; i++)
-        {
-            float height = Random.Range(0.15f, 0.75f) * (i % 2 == 0 ? 1 : -1);
-            float speed = Random.Range(32f, 48f);
-            float lifetime = reach / speed * Random.Range(0.6f, 1f);
-            WindFx.Emit(start + side * height + dir * Random.Range(0f, 0.4f), dir * speed,
-                Random.Range(1.1f, 1.8f), lifetime, Random.Range(0.65f, 1f));
-        }
     }
 
     private void OnDestroy()
@@ -76,13 +55,13 @@ internal sealed class WindPogo : MonoBehaviour
 {
     private NailAttackBase _attack = null!;
     private HeroController _hc = null!;
-    private bool _hitInAir, _waitingForControl;
+    private bool _hitInAir, _bounceAtEnd, _waitingForControl;
 
     internal void Setup(HeroController hc, NailAttackBase attack)
     {
         _hc = hc;
         _attack = attack;
-        attack.AttackStarting += () => _hitInAir = false;
+        attack.AttackStarting += () => _hitInAir = _bounceAtEnd = false;
         attack.EnemyDamager.HitResponded += OnHit;
         attack.EndedDamage += OnEndedDamage;
     }
@@ -95,24 +74,30 @@ internal sealed class WindPogo : MonoBehaviour
             return;
 
         _hitInAir = true;
-        WindSprites.Play(WindSprites.Kind.Puff, hit.Target.transform.position, 0f, 3f, 1.5f, 0.35f);
-        WindFx.Burst(hit.Target.transform.position, 10, 16f);
+        Vector2 target = hit.Target.transform.position;
+        WindSprites.Play(WindSprites.Kind.Puff, target, 0f, 3f, 1.5f, 0.35f);
+        WindRing.Play(target, 0.6f, 2f, 0.8f, 0.35f, spin: Random.value < 0.5f ? 1.5f : -1.5f);
 
         // Moves that take control of Hornet bounce her once they give it back, the same way
-        // vanilla dash attacks do. Anything else bounces when the attack stops dealing damage.
+        // vanilla dash attacks do, and the wind lifts her then. The dash attack's own FSM asks
+        // for that bounce too, and asking twice still bounces once. Anything else bounces when
+        // the attack stops dealing damage, which for those moves is often after she's bounced.
         if (_hc.controlReqlinquished)
         {
             _hc.SetStartWithDownSpikeBounce();
             _waitingForControl = true;
-            Lift();
+        }
+        else
+        {
+            _bounceAtEnd = true;
         }
     }
 
     private void OnEndedDamage(bool didHit)
     {
-        if (!_hitInAir || _hc.controlReqlinquished)
+        if (!_bounceAtEnd || _hc.controlReqlinquished)
             return;
-        _hitInAir = false;
+        _bounceAtEnd = false;
         _hc.AffectedByGravity(true);
         _hc.DownspikeBounce(false);
         Lift();
@@ -123,7 +108,10 @@ internal sealed class WindPogo : MonoBehaviour
         if (!_waitingForControl)
             return;
         if (!_hc.controlReqlinquished)
+        {
             _waitingForControl = false;
+            Lift();
+        }
         // Landing first would turn the bounce into a hop off the floor.
         else if (_hc.CheckTouchingGround())
         {
@@ -148,7 +136,10 @@ internal sealed class WindPogo : MonoBehaviour
     }
 }
 
-/// <summary>The sound and the swirl of wind of a spinning attack, once for each turn.</summary>
+/// <summary>
+/// The sound and the ring of clouds of a spinning attack, once for each turn. The ring spins with
+/// the attack, a little outside it, and spreads out further as it fades.
+/// </summary>
 internal sealed class AttackSpin : MonoBehaviour
 {
     private NailAttackBase _attack = null!;
@@ -157,7 +148,7 @@ internal sealed class AttackSpin : MonoBehaviour
     private float _time, _radius, _timer = -1f;
 
     /// <param name="time">How long all the turns take together.</param>
-    /// <param name="radius">How far from Hornet the wind swirls.</param>
+    /// <param name="radius">How far from Hornet the attack reaches.</param>
     internal void Setup(NailAttackBase attack, BepInEx.Configuration.ConfigEntry<string> sound, int spins, float time, float radius)
     {
         _attack = attack;
@@ -187,7 +178,11 @@ internal sealed class AttackSpin : MonoBehaviour
             Vector2 centre = transform.position;
             // Hornet's facing flips the attack, and the way the swirl turns with it.
             int turn = transform.lossyScale.x > 0f ? 1 : -1;
-            WindSwirl.Play(centre, _radius * 0.85f, 12, 16f, turn, 1.1f, lifetime: 0.3f, follow: transform);
+            // Its inside overlaps the edge of the spin, so there's no gap between them.
+            float turnTime = _time / _spins;
+            float radius = _radius * Settings.SpinCloudRadius.Value;
+            WindRing.Play(centre, radius, radius * 1.2f, _radius * 0.45f, turnTime + 0.3f,
+                spin: turn * 0.8f / turnTime, alpha: 1.2f, follow: transform);
             WindSprites.Play(WindSprites.Kind.Ring, centre, 0f, _radius * 2f, 1.3f, 0.3f, 0.85f);
             WindSprites.Play(WindSprites.Kind.Puff, centre, 0f, _radius * 1.8f, 1.4f, 0.3f, 0.7f);
         }

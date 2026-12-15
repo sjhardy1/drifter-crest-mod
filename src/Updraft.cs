@@ -87,14 +87,27 @@ internal static class Updraft
 }
 
 /// <summary>
-/// Wind rushing up across the whole screen for a moment, sparse streaks of it everywhere that
-/// isn't inside terrain.
+/// Wind rushing up across the whole screen for a moment: clouds of air rising everywhere that
+/// isn't inside terrain, like a field of the Far Fields' updrafts side by side.
 /// </summary>
+/// <remarks>
+/// The clouds come in columns, the way the texture is drawn. Each overlaps its neighbours by
+/// half and fades out towards its sides, so that together they cover the screen evenly. The
+/// columns stay put in the world, and each has its own timing so that they don't line up.
+/// </remarks>
 internal sealed class ScreenWind : MonoBehaviour
 {
+    private const float ColumnWidth = 3.2f, RowHeight = 0.9f, Margin = 1.5f;
+    private const int ColumnSteps = 4;
+
+    /// <summary>How strong the clouds are, before CloudOpacity: much fainter than a column of them.</summary>
+    private const float Alpha = 0.5f;
+
     private static ScreenWind? _instance;
 
-    private float _until, _strength, _owed;
+    private readonly List<bool> _inside = [];
+    private WindMesh _mesh = null!;
+    private float _start, _duration, _strength, _blown;
 
     internal static void Blow(float duration, float strength)
     {
@@ -103,39 +116,102 @@ internal sealed class ScreenWind : MonoBehaviour
             GameObject go = new("Drifter Screen Wind");
             DontDestroyOnLoad(go);
             _instance = go.AddComponent<ScreenWind>();
+            _instance._mesh = new WindMesh("Drifter Screen Wind Picture", behind: true);
         }
-        _instance!._until = Mathf.Max(_instance._until, Time.time + duration);
-        _instance._strength = strength;
-        // A first gust all at once, then a steady stream.
-        _instance.Emit(Mathf.RoundToInt(25 * strength * Settings.WindAmount.Value));
+        ScreenWind wind = _instance!;
+        // A bounce while it's still blowing carries on from where it is.
+        if (!wind._mesh.GameObject.activeSelf)
+            wind._blown = Random.Range(0f, 50f);
+        wind._start = Time.time;
+        wind._duration = Mathf.Max(duration, 0.1f);
+        wind._strength = strength;
+        wind._mesh.Show(true);
     }
 
-    private void Update()
+    private void LateUpdate()
     {
-        if (Time.time >= _until)
+        if (!_mesh.GameObject.activeSelf)
             return;
-        _owed += Time.deltaTime * 70f * _strength * Settings.WindAmount.Value;
-        int count = Mathf.FloorToInt(_owed);
-        _owed -= count;
-        Emit(count);
+        float t = (Time.time - _start) / _duration;
+        if (t >= 1f)
+        {
+            _mesh.Show(false);
+            return;
+        }
+        _blown += Time.deltaTime * 14f * (0.8f + 0.25f * _strength) * Settings.CloudSpeed.Value;
+        Draw(t);
     }
 
-    private void Emit(int count)
+    private void OnDestroy() => _mesh?.Destroy();
+
+    private void Draw(float t)
     {
         Camera? cam = GameCameras.instance ? GameCameras.instance.mainCamera : Camera.main;
         HeroController hc = HeroController.instance;
+        _mesh.Clear();
         if (!cam || !hc)
-            return;
-        float depth = hc.transform.position.z - cam!.transform.position.z;
-        for (int i = 0; i < count; i++)
         {
-            // Mostly starting low down, so they cross the screen on their way up.
-            Vector3 viewport = new(Random.value, Mathf.Lerp(-0.1f, 1f, Random.value * Random.value), depth);
-            Vector2 at = cam.ViewportToWorldPoint(viewport);
-            if (Walls.Inside(at))
-                continue;
-            Vector2 velocity = new(Random.Range(-1.5f, 1.5f), Random.Range(18f, 30f) * (0.8f + 0.25f * _strength));
-            WindFx.Emit(at, velocity, Random.Range(1.2f, 2.2f), Random.Range(0.35f, 0.6f), Random.Range(0.35f, 0.65f));
+            _mesh.Apply();
+            return;
         }
+        float depth = hc.transform.position.z - cam!.transform.position.z;
+        Vector2 low = cam.ViewportToWorldPoint(new Vector3(0f, 0f, depth));
+        Vector2 high = cam.ViewportToWorldPoint(new Vector3(1f, 1f, depth));
+        low -= Vector2.one * Margin;
+        high += Vector2.one * Margin;
+
+        // Quickly in, then slowly out.
+        float fade = Mathf.Clamp01(t / 0.12f) * Mathf.SmoothStep(0f, 1f, (1f - t) / 0.6f)
+            * Alpha * Mathf.Sqrt(_strength) * Settings.CloudOpacity.Value;
+        float half = ColumnWidth / 2f;
+        int firstColumn = Mathf.FloorToInt(low.x / half) - 1, lastColumn = Mathf.CeilToInt(high.x / half) + 1;
+        float bottom = Mathf.Floor(low.y / RowHeight) * RowHeight;
+        int rows = Mathf.CeilToInt((high.y - bottom) / RowHeight);
+
+        for (int column = firstColumn; column <= lastColumn; column++)
+        {
+            float middle = column * half;
+            // Its own strength, speed and clouds, the same every frame.
+            float strength = Mathf.Lerp(0.55f, 1f, Hash(column, 1));
+            float speed = Mathf.Lerp(0.8f, 1.2f, Hash(column, 2));
+            float offset = Hash(column, 3) * 7f;
+
+            // Which of its points are inside terrain, worked out once for both layers.
+            _inside.Clear();
+            for (int r = 0; r <= rows; r++)
+                for (int c = 0; c <= ColumnSteps; c++)
+                    _inside.Add(Walls.Inside(new Vector2(middle + (-1f + 2f * c / ColumnSteps) * half, bottom + r * RowHeight)));
+
+            for (int layer = 0; layer < WindCloud.Layers.Length; layer++)
+            {
+                int first = -1;
+                for (int r = 0; r <= rows; r++)
+                {
+                    float y = bottom + r * RowHeight;
+                    for (int c = 0; c <= ColumnSteps; c++)
+                    {
+                        float s = -1f + 2f * c / ColumnSteps;
+                        // Fading to nothing at its sides, so that it and its neighbours add up evenly.
+                        float across = Mathf.Cos(s * Mathf.PI / 2f);
+                        float alpha = _inside[r * (ColumnSteps + 1) + c] ? 0f : fade * strength * across * across * WindCloud.Layers[layer].Alpha;
+                        // Along the clouds is up the world, so they rise through it.
+                        Vector2 uv = new(WindCloud.U(s * 0.9f, layer), WindCloud.V(-y, -_blown * speed, layer) + offset);
+                        int index = _mesh.Vertex(new Vector2(middle + s * half, y), uv, new Color(1f, 1f, 1f, alpha));
+                        if (first < 0)
+                            first = index;
+                    }
+                }
+                _mesh.Grid(first, rows + 1, ColumnSteps + 1);
+            }
+        }
+        _mesh.Apply();
+    }
+
+    /// <summary>A number from 0 to 1 that's always the same for the same column.</summary>
+    private static float Hash(int column, int salt)
+    {
+        uint h = (uint)column * 374761393u + (uint)salt * 668265263u;
+        h = (h ^ (h >> 13)) * 1274126177u;
+        return (h ^ (h >> 16)) / (float)uint.MaxValue;
     }
 }

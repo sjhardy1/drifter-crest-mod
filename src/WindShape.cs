@@ -1,5 +1,9 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
+using Object = UnityEngine.Object;
+using Random = UnityEngine.Random;
 
 namespace DrifterCrest;
 
@@ -32,12 +36,102 @@ internal static class Walls
 }
 
 /// <summary>
-/// A mesh painted with moving streaks of air, built again every frame. The wind's shapes are
-/// drawn with these, so that they can be cut off where they meet terrain.
+/// The clouds of air that the game's updrafts in the Far Fields are drawn with: its own
+/// "updraft_tiled" texture, a column of soft clouds down the middle of u that repeats along v.
+/// The updrafts show it twice, the second time fainter, mirrored and moving slower, so that the
+/// clouds' shapes keep changing as they rise. The mod's wind does the same.
+/// </summary>
+internal static class WindCloud
+{
+    private const string VanillaName = "updraft_tiled", FallbackName = "wind_cloud";
+
+    /// <summary>How far from the middle of u the texture's clouds are drawn to, either side.</summary>
+    private const float Spread = 0.25f;
+
+    /// <summary>How much of the texture's length a unit of air covers. The updrafts use 0.05.</summary>
+    internal const float PerUnit = 0.06f;
+
+    /// <summary>The two layers: how strong each is, whether it's mirrored, how fast it moves, and where it starts.</summary>
+    internal static readonly (float Alpha, float Mirror, float Speed, float Offset)[] Layers =
+    [
+        (1f, 1f, 1f, 0f),
+        (0.45f, -1f, 0.4f, 0.37f),
+    ];
+
+    private static Texture2D? _texture;
+    private static Material? _material;
+
+    /// <summary>Where across the clouds <paramref name="across"/>, from -1 to 1, is for a layer.</summary>
+    internal static float U(float across, int layer) => 0.5f + across * Spread * Layers[layer].Mirror;
+
+    /// <summary>
+    /// Where along the clouds a point <paramref name="along"/> units along the wind is, once the
+    /// wind has blown <paramref name="blown"/> units.
+    /// </summary>
+    /// <param name="perUnit">How much of the texture's length a unit covers, if not <see cref="PerUnit"/>.</param>
+    internal static float V(float along, float blown, int layer, float perUnit = PerUnit) =>
+        (along - blown * Layers[layer].Speed) * perUnit + Layers[layer].Offset;
+
+    internal static Material Material
+    {
+        get
+        {
+            if (!_texture)
+            {
+                _texture = FindVanilla();
+                if (!_texture)
+                {
+                    DrifterCrestPlugin.Log.LogWarning($"Couldn't find the game's {VanillaName} texture, so the wind uses the mod's own.");
+                    _texture = Art.LoadTexture(FallbackName);
+                    _texture.wrapModeU = TextureWrapMode.Clamp;
+                    _texture.wrapModeV = TextureWrapMode.Repeat;
+                }
+            }
+            if (!_material)
+                _material = new Material(Shader.Find("Sprites/Default")) { name = "Drifter Wind Cloud" };
+            if (_material!.mainTexture != _texture)
+                _material.mainTexture = _texture;
+            return _material;
+        }
+    }
+
+    /// <summary>
+    /// The texture is in a bundle of shared textures that the HUD needs, so it's always loaded,
+    /// though the texture itself is only in memory in the Far Fields.
+    /// </summary>
+    private static Texture2D? FindVanilla()
+    {
+        Texture2D? texture = Resources.FindObjectsOfTypeAll<Texture2D>().FirstOrDefault(t => t.name == VanillaName);
+        if (texture)
+            return texture;
+        string suffix = "/" + VanillaName + ".png";
+        foreach (AssetBundle bundle in AssetBundle.GetAllLoadedAssetBundles())
+        {
+            if (!bundle || bundle.isStreamedSceneAssetBundle)
+                continue;
+            string[] names;
+            try
+            {
+                names = bundle.GetAllAssetNames();
+            }
+            catch (Exception)
+            {
+                continue;
+            }
+            string? path = Array.Find(names, n => n.EndsWith(suffix));
+            if (path != null && bundle.LoadAsset<Texture2D>(path) is Texture2D found && found)
+                return found;
+        }
+        return null;
+    }
+}
+
+/// <summary>
+/// A mesh painted with clouds of air, built again every frame. The wind's shapes are drawn with
+/// these, so that they can be cut off where they meet terrain.
 /// </summary>
 internal sealed class WindMesh
 {
-    private static Material? _material;
 
     private readonly List<Vector3> _vertices = [];
     private readonly List<Vector2> _uvs = [];
@@ -48,7 +142,8 @@ internal sealed class WindMesh
 
     internal GameObject GameObject { get; }
 
-    internal WindMesh(string name)
+    /// <param name="behind">Drawn behind Hornet instead of in front of her.</param>
+    internal WindMesh(string name, bool behind = false)
     {
         GameObject = new GameObject(name);
         Object.DontDestroyOnLoad(GameObject);
@@ -56,25 +151,11 @@ internal sealed class WindMesh
         _mesh.MarkDynamic();
         GameObject.AddComponent<MeshFilter>().sharedMesh = _mesh;
         _renderer = GameObject.AddComponent<MeshRenderer>();
-        _renderer.sharedMaterial = Material;
+        _renderer.sharedMaterial = WindCloud.Material;
         if (HeroController.instance && HeroController.instance.TryGetComponent(out MeshRenderer hero))
         {
             _renderer.sortingLayerID = hero.sortingLayerID;
-            _renderer.sortingOrder = hero.sortingOrder + 1;
-        }
-    }
-
-    private static Material Material
-    {
-        get
-        {
-            if (!_material)
-            {
-                Texture2D flow = Art.LoadTexture("wind_flow");
-                flow.wrapMode = TextureWrapMode.Repeat;
-                _material = new Material(Shader.Find("Sprites/Default")) { mainTexture = flow };
-            }
-            return _material!;
+            _renderer.sortingOrder = hero.sortingOrder + (behind ? -1 : 1);
         }
     }
 
@@ -116,9 +197,16 @@ internal sealed class WindMesh
         _mesh.SetColors(_colours);
         _mesh.SetTriangles(_triangles, 0);
         _mesh.RecalculateBounds();
+        _renderer.sharedMaterial = WindCloud.Material;
     }
 
-    internal void Show(bool visible) => GameObject.SetActive(visible);
+    internal void Show(bool visible)
+    {
+        // Already gone when the game shuts down.
+        if (GameObject)
+            GameObject.SetActive(visible);
+    }
+
 
     internal void Destroy() => Object.Destroy(GameObject);
 }
@@ -181,13 +269,14 @@ internal sealed class AirRings
 }
 
 /// <summary>
-/// A rushing cylinder of air: a blast shooting down from Hornet or a gust spreading along the
-/// floor. Each strip of it stops at the first terrain in its way, and rings of air travel along
-/// it to show that it's round.
+/// A rushing cylinder of air: a blast shooting down from Hornet, a gust spreading along the floor
+/// or an updraft. It's drawn like the game's updrafts, clouds of air rushing along it, with a
+/// ragged end that keeps changing. Each strip of it stops at the first terrain in its way, and
+/// rings of air travel along it to show that it's round.
 /// </summary>
 internal sealed class WindColumn : MonoBehaviour
 {
-    private const int Columns = 16, Rows = 10, MaxRings = 4;
+    private const int Columns = 16, Rows = 16, MaxRings = 4;
 
     private static readonly List<WindColumn> _pool = [];
 
@@ -198,17 +287,24 @@ internal sealed class WindColumn : MonoBehaviour
     private AirRings _airRings = null!;
     private Transform? _follow;
     private Vector2 _origin, _offset, _dir;
-    private float _timer, _duration, _length, _width, _flow, _alpha, _shoot, _seed;
+    private float _timer, _duration, _length, _width, _flow, _alpha, _shoot, _core, _seed;
     private int _rings;
+
+    /// <summary>
+    /// How much of the texture's length a unit of the column covers: more than the game's
+    /// updrafts, which are much longer, so that even a short blast shows a few clouds.
+    /// </summary>
+    private const float PerUnit = 0.2f;
 
     /// <param name="origin">The middle of the column's start.</param>
     /// <param name="direction">Which way the air rushes.</param>
     /// <param name="follow">Keeps the column's start where it is from this, if given.</param>
-    /// <param name="flow">How fast the streaks move along it, in units a second.</param>
+    /// <param name="flow">How fast the clouds move along it, in units a second.</param>
     /// <param name="shoot">Seconds that the column takes to reach its full length.</param>
     /// <param name="rings">How many rings of air travel along it, up to 4.</param>
+    /// <param name="core">How strong its middle is, compared with its sides. Low for air rushing round something.</param>
     internal static WindColumn Play(Vector2 origin, Vector2 direction, float width, float length, float duration,
-        float flow, float alpha = 1f, float shoot = 0.06f, Transform? follow = null, int rings = 0)
+        float flow, float alpha = 1f, float shoot = 0.06f, Transform? follow = null, int rings = 0, float core = 0.7f)
     {
         WindColumn column = Get();
         column._follow = follow;
@@ -221,6 +317,7 @@ internal sealed class WindColumn : MonoBehaviour
         column._flow = flow;
         column._alpha = alpha;
         column._shoot = shoot;
+        column._core = core;
         column._rings = Mathf.Min(rings, MaxRings);
         column._seed = Random.Range(0f, 100f);
         column._timer = 0f;
@@ -278,8 +375,9 @@ internal sealed class WindColumn : MonoBehaviour
         float half = _width / 2f;
         // The start is cut short by walls either side of it.
         float left = Walls.Cast(_origin, -side, half), right = Walls.Cast(_origin, side, half);
-        float scroll = _timer * _flow;
 
+        // Where each strip along it starts and which way it goes, and how far it gets before
+        // the first terrain in its way.
         for (int c = 0; c <= Columns; c++)
         {
             float s = -1f + 2f * c / Columns;
@@ -293,34 +391,40 @@ internal sealed class WindColumn : MonoBehaviour
             _reach[c] = full > 0f ? Walls.Cast(start, _alongs[c], full) : 0f;
         }
 
+        float blown = _timer * _flow * Settings.CloudSpeed.Value;
+        float opacity = fade * Settings.CloudOpacity.Value;
+
         _mesh.Clear();
-        int first = -1;
-        for (int r = 0; r <= Rows; r++)
+        for (int layer = 0; layer < WindCloud.Layers.Length; layer++)
         {
-            float f = r / (float)Rows;
-            for (int c = 0; c <= Columns; c++)
+            int first = -1;
+            for (int r = 0; r <= Rows; r++)
             {
-                float s = -1f + 2f * c / Columns;
-                float d = _reach[c] * f;
-                bool cut = _reach[c] < length - 0.05f;
-                // A soft rim along its edges so it reads as round, fading to nothing at the very
-                // edge; patchy, so it isn't a solid sheet; and fading out at its end, unless it
-                // hit something there.
-                float a = Mathf.Abs(s);
-                float rim = Mathf.Lerp(0.3f, 1f, a * a * a) * (1f - Mathf.SmoothStep(0f, 1f, (a - 0.8f) / 0.2f));
-                float patch = Mathf.Lerp(0.45f, 1.2f, Mathf.PerlinNoise(_seed + c * 0.41f, _timer * 2.5f + f * 1.7f));
-                float ends = Mathf.Clamp01(f / 0.2f) * (cut ? 1f : Mathf.Clamp01((1f - f) / 0.45f));
-                Color colour = new(1f, 1f, 1f, fade * rim * patch * ends);
-                // The texture's streaks run along u, heads first. Across, it wraps round the
-                // cylinder, bunching up towards the edges.
-                float around = Mathf.Asin(Mathf.Clamp(s, -1f, 1f)) / (Mathf.PI / 2f);
-                Vector2 uv = new((d - scroll) / 3.2f + _seed, around * _width / 3f);
-                int index = _mesh.Vertex(_starts[c] + _alongs[c] * d, uv, colour);
-                if (first < 0)
-                    first = index;
+                float f = r / (float)Rows;
+                for (int c = 0; c <= Columns; c++)
+                {
+                    float s = -1f + 2f * c / Columns;
+                    float d = _reach[c] * f;
+                    bool cut = _reach[c] < length - 0.05f;
+                    // Soft at its sides, and a little stronger towards them, where there's more
+                    // air to see through, so it reads as round.
+                    float a = Mathf.Abs(s);
+                    float sides = Mathf.Lerp(_core, 1f, a * a) * (1f - Mathf.SmoothStep(0f, 1f, (a - 0.7f) / 0.3f));
+                    // Its end is ragged and changes all the time, unless it hit something there.
+                    float ragged = 0.55f + 0.3f * Mathf.PerlinNoise(_seed + s * 1.6f, _timer * 2.4f);
+                    float end = cut ? 1f : 1f - Mathf.SmoothStep(0f, 1f, (f - ragged) / (1.02f - ragged));
+                    float start = Mathf.Clamp01(f / 0.12f);
+                    Color colour = new(1f, 1f, 1f, Mathf.Clamp01(opacity * WindCloud.Layers[layer].Alpha * sides * end * start));
+                    // Across, the clouds wrap round the cylinder, bunching up towards its edges.
+                    float around = Mathf.Asin(Mathf.Clamp(s, -1f, 1f)) / (Mathf.PI / 2f);
+                    Vector2 uv = new(WindCloud.U(around, layer), WindCloud.V(-d, -blown, layer, PerUnit) + _seed);
+                    int index = _mesh.Vertex(_starts[c] + _alongs[c] * d, uv, colour);
+                    if (first < 0)
+                        first = index;
+                }
             }
+            _mesh.Grid(first, Rows + 1, Columns + 1);
         }
-        _mesh.Grid(first, Rows + 1, Columns + 1);
         _mesh.Apply();
 
         DrawRings(fade, side);
@@ -347,5 +451,134 @@ internal sealed class WindColumn : MonoBehaviour
             float alpha = fade * 0.8f * Mathf.Sin(phase * Mathf.PI);
             _airRings.Set(i, centre, angle, half * 2f, alpha);
         }
+    }
+}
+
+/// <summary>
+/// A ring of clouds of air spinning round a point: the wind of a spinning attack, or the wind
+/// gathering in. It grows or shrinks from one radius to another as it fades, and each part of it
+/// stops at walls between it and its middle.
+/// </summary>
+internal sealed class WindRing : MonoBehaviour
+{
+    private const int Segments = 48, Bands = 4;
+
+    private static readonly List<WindRing> _pool = [];
+
+    private readonly float[] _walls = new float[Segments + 1];
+    private WindMesh _mesh = null!;
+    private Transform? _follow;
+    private Vector2 _centre, _offset;
+    private float _timer, _duration, _from, _to, _thickness, _spin, _alpha, _seed;
+
+    /// <param name="from">Its radius at first.</param>
+    /// <param name="to">Its radius once it's gone. It gets there mostly as it fades.</param>
+    /// <param name="thickness">How thick the ring is, from its inside to its outside.</param>
+    /// <param name="spin">Turns a second: positive anticlockwise, negative clockwise.</param>
+    /// <param name="follow">Keeps its middle where it is from this, if given.</param>
+    internal static WindRing Play(Vector2 centre, float from, float to, float thickness, float duration, float spin,
+        float alpha = 1f, Transform? follow = null)
+    {
+        WindRing ring = Get();
+        ring._follow = follow;
+        ring._offset = follow ? centre - (Vector2)follow!.position : Vector2.zero;
+        ring._centre = centre;
+        ring._from = from;
+        ring._to = to;
+        ring._thickness = thickness;
+        ring._duration = Mathf.Max(duration, 0.02f);
+        ring._spin = spin;
+        ring._alpha = alpha;
+        ring._seed = Random.Range(0f, 100f);
+        ring._timer = 0f;
+        ring.gameObject.SetActive(true);
+        ring._mesh.Show(true);
+        ring.Draw();
+        return ring;
+    }
+
+    private static WindRing Get()
+    {
+        _pool.RemoveAll(r => !r);
+        foreach (WindRing r in _pool)
+            if (!r.gameObject.activeSelf)
+                return r;
+        GameObject go = new("Drifter Wind Ring");
+        DontDestroyOnLoad(go);
+        WindRing created = go.AddComponent<WindRing>();
+        created._mesh = new WindMesh("Drifter Wind Ring Mesh");
+        _pool.Add(created);
+        return created;
+    }
+
+    private void LateUpdate()
+    {
+        _timer += Time.deltaTime;
+        if (_timer >= _duration)
+        {
+            _mesh.Show(false);
+            gameObject.SetActive(false);
+            return;
+        }
+        Draw();
+    }
+
+    private void OnDestroy() => _mesh?.Destroy();
+
+    private void Draw()
+    {
+        if (_follow)
+            _centre = (Vector2)_follow!.position + _offset;
+        float t = _timer / _duration;
+        float radius = Mathf.Lerp(_from, _to, Mathf.SmoothStep(0f, 1f, t));
+        // Thicker as it spreads out and fades away.
+        float thickness = _thickness * (1f + 0.6f * t);
+        float fade = _alpha * Settings.CloudOpacity.Value
+            * Mathf.Clamp01(t / 0.1f) * (1f - Mathf.SmoothStep(0f, 1f, (t - 0.3f) / 0.7f));
+        float turned = _timer * _spin * Settings.CloudSpeed.Value;
+        float outside = radius + thickness / 2f;
+
+        bool inside = Walls.Inside(_centre);
+        for (int s = 0; s <= Segments; s++)
+        {
+            float angle = 2f * Mathf.PI * s / Segments;
+            _walls[s] = inside ? 0f : Walls.Cast(_centre, new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)), outside);
+        }
+
+        _mesh.Clear();
+        for (int layer = 0; layer < WindCloud.Layers.Length; layer++)
+        {
+            int first = -1;
+            for (int b = 0; b <= Bands; b++)
+            {
+                float k = b / (float)Bands;
+                // Soft at its inside and outside edges.
+                float profile = Mathf.Sin(Mathf.PI * k);
+                for (int s = 0; s <= Segments; s++)
+                {
+                    float angle = 2f * Mathf.PI * s / Segments;
+                    Vector2 dir = new(Mathf.Cos(angle), Mathf.Sin(angle));
+                    // Lumpy and always changing, not a perfect circle. Uses the direction rather
+                    // than the angle so that it joins up where it starts.
+                    float lump = Mathf.PerlinNoise(_seed + dir.x * 1.3f + _timer * 1.5f, _seed + dir.y * 1.3f);
+                    float r = radius + (k - 0.5f) * thickness + (lump - 0.5f) * thickness * 0.5f;
+                    float alpha = fade * profile * Mathf.Lerp(0.55f, 1.15f, lump) * WindCloud.Layers[layer].Alpha;
+                    if (r > _walls[s])
+                    {
+                        r = _walls[s];
+                        alpha = 0f;
+                    }
+                    // Along the clouds is round the ring, one lap of the texture a lap of it, so
+                    // that it meets itself without a seam.
+                    Vector2 uv = new(WindCloud.U(k * 1.8f - 0.9f, layer),
+                        s / (float)Segments - turned * WindCloud.Layers[layer].Speed + WindCloud.Layers[layer].Offset + _seed);
+                    int index = _mesh.Vertex(_centre + dir * r, uv, new Color(1f, 1f, 1f, Mathf.Clamp01(alpha)));
+                    if (first < 0)
+                        first = index;
+                }
+            }
+            _mesh.Grid(first, Bands + 1, Segments + 1);
+        }
+        _mesh.Apply();
     }
 }

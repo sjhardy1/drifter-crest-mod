@@ -148,16 +148,16 @@ internal sealed class DownGust : FsmStateAction
         GlobalSettings.Camera.MainCameraShakeManager.DoShake(GlobalSettings.Camera.AverageShakeQuick, _hc, doFreeze: false);
     }
 
-    /// <summary>The wind gathering around Hornet while she charges, faster as it builds up.</summary>
+    /// <summary>The wind gathering around Hornet while she charges: rings of clouds closing in on her.</summary>
     private void Gather()
     {
         Vector2 centre = _hc.transform.position;
         float progress = _timer / Settings.ChargeTime.Value;
-        if (Random.value < 0.35f + progress * 0.5f)
-            WindFx.Gather(centre, Random.Range(1.8f, 2.6f), 1);
-        // A ring every so often, closing in on her.
-        if (Mathf.FloorToInt((_timer - Time.deltaTime) / 0.18f) != Mathf.FloorToInt(_timer / 0.18f))
+        if (Mathf.FloorToInt((_timer - Time.deltaTime) / 0.2f) != Mathf.FloorToInt(_timer / 0.2f))
+        {
+            WindRing.Play(centre, 2.8f, 1f, 0.7f, 0.4f, spin: 1.4f + progress, alpha: 0.7f + 0.3f * progress, follow: _hc.transform);
             WindSprites.Play(WindSprites.Kind.Ring, centre + Vector2.down * 0.6f, 0f, 3.2f, 0.35f, 0.22f, 0.7f);
+        }
     }
 
     private void Blast(Needleforge.Attacks.DownAttack attack, float width, float height, bool big)
@@ -169,10 +169,9 @@ internal sealed class DownGust : FsmStateAction
         // at whatever floor is below. The small one follows Hornet as she falls.
         Transform? follow = big ? null : _hc.transform;
         WindColumn.Play(feet, Vector2.down, width, height, time, flow: big ? 30f : 24f,
-            alpha: big ? 0.7f : 0.55f, shoot: big ? 0.08f : 0.05f, follow: follow, rings: big ? 4 : 3);
+            alpha: big ? 1.5f : 1.3f, shoot: big ? 0.08f : 0.05f, follow: follow, rings: big ? 4 : 3);
         WindSprites.Play(WindSprites.Kind.Puff, feet, 0f, width * (big ? 1.1f : 0.9f), 1.6f, big ? 0.4f : 0.28f);
         WindSprites.Play(WindSprites.Kind.Ring, feet + Vector2.down * 0.2f, 0f, width * 0.7f, 1.8f, 0.25f, 0.9f);
-        WindFx.Gust(feet, Vector2.down, big ? 10 : 5, big ? 34f : 24f, width * 0.45f, big ? 1.6f : 1.2f);
 
         // Where it hits the floor, the air spreads out along it.
         float floor = Walls.Cast(feet, Vector2.down, height);
@@ -184,8 +183,7 @@ internal sealed class DownGust : FsmStateAction
             foreach (Vector2 side in new[] { Vector2.left, Vector2.right })
             {
                 WindColumn.Play(impact + Vector2.up * 0.35f, side, big ? 0.9f : 0.7f, width * (big ? 1f : 0.8f),
-                    time * 0.8f, flow: 24f, alpha: 0.45f, shoot: 0.07f);
-                WindFx.Gust(impact + Vector2.up * 0.2f, side, big ? 9 : 5, big ? 26f : 18f, 0.2f, 1.1f);
+                    time * 0.8f, flow: 24f, alpha: 1.1f, shoot: 0.07f);
             }
         }
         WindSounds.Play(big ? Settings.GaleSound : Settings.GustSound, big ? 1.8f : 1.4f);

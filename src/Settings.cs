@@ -19,6 +19,9 @@ internal static class Settings
     internal static ConfigEntry<float> QuickAttackCooldown = null!;
     internal static ConfigEntry<float> WindAmount = null!;
     internal static ConfigEntry<bool> ScreenWideUpdraft = null!;
+    internal static ConfigEntry<float> CloudOpacity = null!;
+    internal static ConfigEntry<float> CloudSpeed = null!;
+    internal static ConfigEntry<float> SpinCloudRadius = null!;
 
     internal static ConfigEntry<float> SideDamage = null!;
     internal static ConfigEntry<float> SideLength = null!;
@@ -73,10 +76,18 @@ internal static class Settings
         QuickAttackCooldown = Number(Needle, "QuickAttackCooldown", 0.205f, 0.15f, 2f,
             "Seconds between attacks while Hornet attacks faster than usual, such as with Flea Brew.");
         WindAmount = Number(Needle, "WindAmount", 1f, 0f, 3f,
-            "How many wind streaks the needle attacks make. With 0 they make none.");
+            "How many wind streaks the bind's wind and the column of rising air make. With 0 they make none.");
         ScreenWideUpdraft = file.Bind(Needle, "ScreenWideUpdraft", true,
             "When Hornet bounces off an enemy, wind rushes up across the whole screen. "
             + "Turned off, a column of rising air carries her up instead.");
+        CloudOpacity = Number(Needle, "CloudOpacity", 1f, 0f, 3f,
+            "How strong the clouds of air in the blasts of air, the tornado and the updrafts are. "
+            + "They're drawn like the Far Fields' updrafts. With 0 they're invisible.");
+        CloudSpeed = Number(Needle, "CloudSpeed", 1f, 0.1f, 4f,
+            "How fast the clouds of air in the blasts of air, the tornado and the updrafts move.");
+        SpinCloudRadius = Number(Needle, "SpinCloudRadius", 0.8f, 0.3f, 2f,
+            "How far from Hornet the ring of clouds round the needle strike and the dash attack's spins starts, "
+            + "as a multiple of how far the spin reaches. It spreads out a little further as it fades.");
 
         SideDamage = Damage(Side, "Damage", 1f);
         SideLength = Number(Side, "Length", 1.25f, 0.5f, 3f,
@@ -86,15 +97,15 @@ internal static class Settings
             "How thick the thrust is, as a multiple of Hunter's dash attack.");
 
         GustDamage = Damage(Down, "Damage", 1f);
-        GustWidth = Number(Down, "Width", 1.9f, 0.5f, 8f, "How wide the blast of air is. Hornet is about 1 unit wide.");
-        GustHeight = Number(Down, "Height", 2.2f, 0.5f, 8f, "How far below Hornet the blast of air reaches.");
+        GustWidth = Number(Down, "Width", 2.6f, 0.5f, 8f, "How wide the blast of air is. Hornet is about 1 unit wide.");
+        GustHeight = Number(Down, "Height", 3.8f, 0.5f, 8f, "How far below Hornet the blast of air reaches.");
         HoldTime = Number(Down, "HoldTime", 0.2f, 0.05f, 1f,
             "Seconds after the blast until it counts as holding the button, which starts the charge.");
         ChargeTime = Number(Down, "ChargeTime", 0.65f, 0.05f, 5f,
             "Seconds of charging, while Hornet floats in place, until the big blast goes off.");
         GaleDamage = Damage(Down, "ChargedDamage", 2f);
         GaleWidth = Number(Down, "ChargedWidth", 3.6f, 0.5f, 12f, "How wide the charged blast is.");
-        GaleHeight = Number(Down, "ChargedHeight", 4.2f, 0.5f, 12f, "How far below Hornet the charged blast reaches.");
+        GaleHeight = Number(Down, "ChargedHeight", 6.6f, 0.5f, 12f, "How far below Hornet the charged blast reaches.");
         GaleBounce = Number(Down, "ChargedBounce", 2.2f, 1f, 5f,
             "How much higher than a normal pogo Hornet bounces off something the charged blast hits.");
 

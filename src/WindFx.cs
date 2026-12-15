@@ -62,18 +62,6 @@ internal static class WindFx
         }
     }
 
-    /// <summary>Streaks rushing in towards a point from around it.</summary>
-    internal static void Gather(Vector2 centre, float radius, int count)
-    {
-        count = Scaled(count);
-        for (int i = 0; i < count; i++)
-        {
-            Vector2 dir = Random.insideUnitCircle.normalized;
-            float lifetime = 0.16f;
-            Emit(centre + dir * radius, -dir * (radius / lifetime) * 0.9f, 1f, lifetime, Random.Range(0.6f, 0.95f));
-        }
-    }
-
     /// <summary>Every effect asks for a number of streaks at WindAmount 1, which this doubles.</summary>
     internal static int Scaled(int count) => Mathf.RoundToInt(count * 2f * Settings.WindAmount.Value);
 

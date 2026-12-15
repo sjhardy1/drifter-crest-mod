@@ -2,7 +2,8 @@
 
 - wind_whistle: air rushing past with a whistle that rises and falls, for the pogo updraft
   and the free silk skill.
-- wind_gust: a heavy, low blast of air that opens up and dies away, for the down attack.
+- wind_gust: a heavy, low blast of air that opens up and dies away, for the down attack. Mostly
+  rumble, with only a little hiss on top, so that it isn't shrill.
 
 Both are noise through filters that sweep over time, so every run gives the same result.
 Run from anywhere: python tools/generate_wind_sounds.py
@@ -75,11 +76,13 @@ def gust():
     rng = np.random.default_rng(11)
     noise = rng.standard_normal(n)
     # Opens up fast, then closes as it dies away.
-    roar = lowpass(noise, curve(n, [(0, 400), (0.08, 3200), (0.4, 1200), (1, 250)]))
-    rumble = lowpass(noise, curve(n, [(0, 120), (0.1, 260), (1, 90)]))
-    hiss = bandpass(noise, curve(n, [(0, 1800), (0.1, 2600), (1, 1400)]), 2.5)
-    mix = (0.6 * roar / np.abs(roar).max() + 0.7 * rumble / np.abs(rumble).max()
-           + 0.25 * hiss / np.abs(hiss).max())
+    roar = lowpass(lowpass(noise, curve(n, [(0, 300), (0.08, 1700), (0.4, 800), (1, 200)])),
+                   curve(n, [(0, 2000), (1, 1000)]))
+    rumble = lowpass(lowpass(noise, curve(n, [(0, 110), (0.1, 220), (1, 80)])), np.full(n, 260))
+    sub = lowpass(lowpass(noise, np.full(n, 70)), np.full(n, 90))
+    hiss = bandpass(noise, curve(n, [(0, 1200), (0.1, 1600), (1, 1000)]), 2.0)
+    mix = (0.8 * roar / np.abs(roar).max() + 1.0 * rumble / np.abs(rumble).max()
+           + 0.7 * sub / np.abs(sub).max() + 0.1 * hiss / np.abs(hiss).max())
     return mix * envelope(n, 0.04, 2.0)
 
 
