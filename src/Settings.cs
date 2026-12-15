@@ -10,7 +10,56 @@ namespace DrifterCrest;
 /// </summary>
 internal static class Settings
 {
+    private const string Needle = "Needle", Side = "Side Slash", Down = "Down Slash", Up = "Tornado",
+        Strike = "Needle Strike", Dash = "Dash Slash", Bind = "Bind", Movement = "Movement", Sounds = "Sounds";
+
     private static ConfigFile _file = null!;
+
+    internal static ConfigEntry<float> AttackCooldown = null!;
+    internal static ConfigEntry<float> QuickAttackCooldown = null!;
+    internal static ConfigEntry<float> WindAmount = null!;
+
+    internal static ConfigEntry<float> SideDamage = null!;
+    internal static ConfigEntry<float> SideLength = null!;
+    internal static ConfigEntry<float> SideThickness = null!;
+
+    internal static ConfigEntry<float> GustDamage = null!;
+    internal static ConfigEntry<float> GustWidth = null!;
+    internal static ConfigEntry<float> GustHeight = null!;
+    internal static ConfigEntry<float> HoldTime = null!;
+    internal static ConfigEntry<float> ChargeTime = null!;
+    internal static ConfigEntry<float> GaleDamage = null!;
+    internal static ConfigEntry<float> GaleWidth = null!;
+    internal static ConfigEntry<float> GaleHeight = null!;
+    internal static ConfigEntry<float> GaleBounce = null!;
+
+    internal static ConfigEntry<float> TornadoDamage = null!;
+    internal static ConfigEntry<int> TornadoHits = null!;
+    internal static ConfigEntry<float> TornadoDuration = null!;
+    internal static ConfigEntry<float> TornadoRise = null!;
+    internal static ConfigEntry<float> TornadoSize = null!;
+
+    internal static ConfigEntry<float> StrikeDamage = null!;
+    internal static ConfigEntry<float> StrikeSize = null!;
+
+    internal static ConfigEntry<float> DashDamage = null!;
+    internal static ConfigEntry<float> DashSize = null!;
+
+    internal static ConfigEntry<float> BlessingTime = null!;
+    internal static ConfigEntry<float> BlessingHitbox = null!;
+
+    internal static ConfigEntry<float> AirSpeed = null!;
+
+    internal static ConfigEntry<string> AttackSound = null!;
+    internal static ConfigEntry<string> PogoSound = null!;
+    internal static ConfigEntry<string> GustSound = null!;
+    internal static ConfigEntry<string> ChargeSound = null!;
+    internal static ConfigEntry<string> GaleSound = null!;
+    internal static ConfigEntry<string> TornadoSound = null!;
+    internal static ConfigEntry<string> StrikeSound = null!;
+    internal static ConfigEntry<string> DashSound = null!;
+    internal static ConfigEntry<string> BlessingSound = null!;
+    internal static ConfigEntry<float> WindVolume = null!;
 
     internal static void Init(ConfigFile file)
     {
@@ -18,7 +67,65 @@ internal static class Settings
         bool saves = file.SaveOnConfigSet;
         file.SaveOnConfigSet = false; // otherwise it's written again for every single setting
 
-        // Settings are added here as the crest's features are made, one section per attack or tool.
+        AttackCooldown = Number(Needle, "AttackCooldown", 0.41f, 0.3f, 2f,
+            "Seconds between attacks. Hunter's is the same, and Shaman's is 0.5.");
+        QuickAttackCooldown = Number(Needle, "QuickAttackCooldown", 0.205f, 0.15f, 2f,
+            "Seconds between attacks while Hornet attacks faster than usual, such as with Flea Brew.");
+        WindAmount = Number(Needle, "WindAmount", 1f, 0f, 3f,
+            "How many wind streaks the needle attacks make. With 0 they make none.");
+
+        SideDamage = Damage(Side, "Damage", 1f);
+        SideLength = Number(Side, "Length", 1.25f, 0.5f, 3f,
+            "How long the thrust is, as a multiple of Hunter's dash attack, which reaches about 4 units. "
+            + "Hornet is about 2.5 units tall.");
+        SideThickness = Number(Side, "Thickness", 0.6f, 0.2f, 2f,
+            "How thick the thrust is, as a multiple of Hunter's dash attack.");
+
+        GustDamage = Damage(Down, "Damage", 1f);
+        GustWidth = Number(Down, "Width", 1.9f, 0.5f, 8f, "How wide the blast of air is. Hornet is about 1 unit wide.");
+        GustHeight = Number(Down, "Height", 2.2f, 0.5f, 8f, "How far below Hornet the blast of air reaches.");
+        HoldTime = Number(Down, "HoldTime", 0.2f, 0.05f, 1f,
+            "Seconds after the blast until it counts as holding the button, which starts the charge.");
+        ChargeTime = Number(Down, "ChargeTime", 0.65f, 0.05f, 5f,
+            "Seconds of charging, while Hornet floats in place, until the big blast goes off.");
+        GaleDamage = Damage(Down, "ChargedDamage", 2f);
+        GaleWidth = Number(Down, "ChargedWidth", 3.6f, 0.5f, 12f, "How wide the charged blast is.");
+        GaleHeight = Number(Down, "ChargedHeight", 4.2f, 0.5f, 12f, "How far below Hornet the charged blast reaches.");
+        GaleBounce = Number(Down, "ChargedBounce", 2.2f, 1f, 5f,
+            "How much higher than a normal pogo Hornet bounces off something the charged blast hits.");
+
+        TornadoDamage = Damage(Up, "DamagePerHit", 0.35f);
+        TornadoHits = Whole(Up, "Hits", 3, 1, 20, "How many times the tornado hits each enemy inside it.");
+        TornadoDuration = Number(Up, "Duration", 0.9f, 0.1f, 10f, "Seconds that the tornado lasts.");
+        TornadoRise = Number(Up, "Rise", 1.2f, 0f, 10f, "How far the tornado rises while it lasts.");
+        TornadoSize = Size(Up, "Size", "the tornado");
+
+        StrikeDamage = Damage(Strike, "Damage", 2.5f);
+        StrikeSize = Number(Strike, "Size", 1.5f, 0.25f, 4f,
+            "How big the circle is. At 1 it reaches about 1.7 units from Hornet.");
+
+        DashDamage = Damage(Dash, "DamagePerSpin", 1f);
+        DashSize = Number(Dash, "Size", 0.9f, 0.25f, 4f,
+            "How big the circles are. At 1 they reach about 1.7 units from Hornet.");
+
+        BlessingTime = Number(Bind, "FreeSkillTime", 5f, 0f, 60f,
+            "Seconds after binding during which a silk skill costs no silk.");
+        BlessingHitbox = Number(Bind, "FreeSkillHitbox", 1.25f, 1f, 3f,
+            "How much bigger the free silk skill's hitbox is. 1.25 is 25% bigger.");
+
+        AirSpeed = Number(Movement, "AirSpeed", 1.1f, 1f, 2f,
+            "Hornet moves this many times faster in the air. 1.1 is 10% faster.");
+
+        WindVolume = Number(Sounds, "Volume", 1f, 0f, 2f, "Volume of the crest's wind sounds. Above 1 makes them louder than the game's own sounds.");
+        AttackSound = Sound("Attack", "hero_dash", "the whoosh of every needle attack");
+        PogoSound = Sound("Pogo", "hornet_umbrella_open", "bouncing off an enemy");
+        GustSound = Sound("Blast", "hornet_umbrella_open", "the down attack's blast of air");
+        ChargeSound = Sound("Charge", "hornet_superjump_pt_3_charge_ready", "charging the down attack");
+        GaleSound = Sound("ChargedBlast", "hornet_superjump_pt_7_hornet_jump_big_2d", "the charged blast");
+        TornadoSound = Sound("Tornado", "hero_nail_art_cyclone_slash_short", "the tornado");
+        StrikeSound = Sound("NeedleStrike", "hornet_sprint_jump_first_spin", "the needle strike's spin");
+        DashSound = Sound("DashSpin", "hornet_forward_spin_single", "each spin of the dash attack");
+        BlessingSound = Sound("FreeSkill", "hornet_umbrella_open", "binding and using the free silk skill");
 
         file.Save();
         file.SaveOnConfigSet = saves;
@@ -50,4 +157,10 @@ internal static class Settings
     internal static ConfigEntry<int> Whole(
         string section, string key, int value, int min, int max, string description) =>
         _file.Bind(section, key, value, new ConfigDescription(description, new AcceptableValueRange<int>(min, max)));
+
+    private static ConfigEntry<string> Sound(string key, string value, string what) => _file.Bind(
+        Sounds, key, value,
+        $"The game's sound for {what}, by name. Any sound that's loaded along with Hornet works, "
+        + "such as hero_dash, hornet_umbrella_open, hornet_jump, hornet_backdash_parry, "
+        + "hornet_silk_sprint_start_burst or hero_nail_art_cyclone_slash_short. Empty for none.");
 }

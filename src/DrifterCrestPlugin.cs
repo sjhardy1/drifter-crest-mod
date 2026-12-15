@@ -46,6 +46,9 @@ public partial class DrifterCrestPlugin : BaseUnityPlugin
         // having more of them never puts one out of reach.
         Crest.slotsCountForEvaQuest = true;
 
+        // Binding blesses the next silk skill, as well as healing as usual.
+        Crest.BindCompleteEvent += WindBlessing.Grant;
+
         AddToolSlots();
         DrifterMoveset.Setup(Crest);
 
@@ -58,13 +61,17 @@ public partial class DrifterCrestPlugin : BaseUnityPlugin
     /// <summary>The positions match the crest's design, Assets/crest_line.png.</summary>
     private static void AddToolSlots()
     {
-        // Placeholder layout until the crest is designed. Saves refer to slots by their order, so
-        // after release only ever add new ones to the end. Skills and red tools share their
-        // bindings, so each of those needs a different one.
-        Crest.AddRedSlot(AttackToolBinding.Up, new Vector2(0f, 2.5f), isLocked: false);
-        Crest.AddBlueSlot(new Vector2(-1.57f, 0.5f), isLocked: false);
-        Crest.AddYellowSlot(new Vector2(1.57f, 0.5f), isLocked: false);
-        Crest.AddSkillSlot(AttackToolBinding.Neutral, new Vector2(0f, -0.8f), isLocked: false);
+        // Saves refer to slots by their order, so after release only ever add new ones to the
+        // end. Skills and red tools share their bindings, so each of those needs a different one.
+        Crest.AddSkillSlot(AttackToolBinding.Up, new Vector2(0f, 2.6f), isLocked: false);
+        Crest.AddBlueSlot(new Vector2(-1.7f, 1.1f), isLocked: false);
+        Crest.AddYellowSlot(new Vector2(1.7f, 1.1f), isLocked: false);
+        Crest.AddSkillSlot(AttackToolBinding.Down, new Vector2(0f, -2.6f), isLocked: false);
+
+        // Unlocked with memory lockets.
+        Crest.AddRedSlot(AttackToolBinding.Neutral, new Vector2(0f, 0.2f), isLocked: true);
+        Crest.AddBlueSlot(new Vector2(-1.7f, -1.2f), isLocked: true);
+        Crest.AddYellowSlot(new Vector2(1.7f, -1.2f), isLocked: true);
 
         Crest.ApplyAutoSlotNavigation(angleRange: 80f);
     }

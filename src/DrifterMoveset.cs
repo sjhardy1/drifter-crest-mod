@@ -1,21 +1,140 @@
 using System;
+using System.Linq;
+using HutongGames.PlayMaker;
+using Needleforge.Attacks;
 using Needleforge.Data;
+using Silksong.FsmUtil;
+using UnityEngine;
 
 namespace DrifterCrest;
 
 /// <summary>
-/// Defines the crest's attacks. Until they're designed, every attack falls back to Hunter's.
-/// In hitboxes, negative X is in front of Hornet; rotation and scale are applied to the hitbox
-/// as well as the sprite.
+/// Defines the crest's attacks. In hitboxes, negative X is in front of Hornet and (0, 0) is the
+/// middle of her idle sprite; rotation and scale are applied to the hitbox as well as the sprite.
 /// </summary>
 internal static class DrifterMoveset
 {
+    /// <summary>A pale blue, so the borrowed sprites look like air.</summary>
+    private static readonly Color WindColour = new(0.82f, 0.94f, 1f, 0.9f);
+
+    /// <summary>Outline of the Hunter dash stab sprite that the thrust is made from.</summary>
+    private static readonly Vector2[] LanceHitbox =
+    [
+        new(-3.95f, 0f), new(-3.0f, 0.28f), new(0f, 0.42f), new(0.4f, 0f),
+        new(0f, -0.42f), new(-3.0f, -0.28f),
+    ];
+
+    /// <summary>Only the tip clinks against walls.</summary>
+    private static readonly Vector2[] LanceTinkerHitbox =
+        [new(-3.95f, 0f), new(-3.4f, 0.25f), new(-3.0f, 0f), new(-3.4f, -0.25f)];
+
+    /// <summary>The full circle drawn by Beast's spinning slash.</summary>
+    private static readonly Vector2[] SpinHitbox = Circle(new Vector2(0f, -0.15f), 1.7f, 16);
+
+    /// <summary>The tornado's funnel, from its bottom.</summary>
+    private static readonly Vector2[] TornadoHitbox =
+    [
+        new(-Tornado.BottomWidth / 2f, 0f), new(-Tornado.Width / 2f, Tornado.Height),
+        new(Tornado.Width / 2f, Tornado.Height), new(Tornado.BottomWidth / 2f, 0f),
+    ];
+
+    /// <summary>How far below the middle of Hornet her feet are. Measured once she exists.</summary>
+    private static float _feetDepth = 1f;
+
+    /// <summary>The sprint FSM that the dash attack fix was added to.</summary>
+    private static PlayMakerFSM? _fixedSprint;
+
+    private static readonly Vector2 SidePosition = new(0.3f, -0.3f);
+
+    private static readonly Vector2 TornadoPosition = new(0f, 0.5f);
+
+    /// <summary>The tap down attack: a short blast of air.</summary>
+    internal static DownAttack Gust { get; private set; } = null!;
+
+    /// <summary>The charged down attack: a much bigger blast.</summary>
+    internal static DownAttack Gale { get; private set; } = null!;
+
+    internal static ChargedAttack.Step Strike { get; private set; } = null!;
+
     internal static void Setup(CrestData crest)
     {
         MovesetData moveset = crest.Moveset;
 
-        // When the attacks are made: moveset.HeroConfig has to be set first, then
-        // Slash, AltSlash, WallSlash, UpSlash, DownSlash, DashSlash and ChargedSlash.
+        // The down attacks read their type from the config, so this has to come first.
+        moveset.HeroConfig = CreateHeroConfig();
+
+        moveset.Slash = CreateThrust("Drifter Slash");
+        moveset.AltSlash = CreateThrust("Drifter Slash Alt");
+        moveset.WallSlash = CreateThrust("Drifter Wall Slash");
+
+        moveset.UpSlash = new Attack
+        {
+            Name = "Drifter Tornado",
+            AnimLibrary = DrifterAnimations.Effects,
+            AnimName = DrifterAnimations.Tornado,
+            Hitbox = TornadoHitbox,
+            Position = TornadoPosition,
+            KnockbackMult = 0.25f,
+        };
+
+        // The blasts start from Hornet's middle and reach down past her feet.
+        Gust = new DownAttack
+        {
+            Name = "Drifter Gust",
+            AnimLibrary = DrifterAnimations.Effects,
+            AnimName = DrifterAnimations.Gust,
+            Hitbox = Box(1f, 1f),
+            KnockbackMult = 0.75f,
+        };
+        Gale = new DownAttack
+        {
+            Name = "Drifter Gale",
+            AnimLibrary = DrifterAnimations.Effects,
+            AnimName = DrifterAnimations.Gale,
+            Hitbox = Box(1f, 1f),
+            KnockbackMult = 1.5f,
+            StunDamage = 1.5f,
+        };
+        moveset.DownSlash = Gust;
+        moveset.AltDownSlash = Gale;
+
+        moveset.UseVanillaDashSlash = VanillaCrest.BEAST;
+        moveset.DashSlash = new DashAttack
+        {
+            Name = "Drifter Dash Slash",
+            Steps =
+            [
+                // Both spins are one step, which hits each enemy twice. This kind of step
+                // doesn't bounce Hornet off everything it touches; WindPogo bounces her instead.
+                new DashAttack.StepEventless
+                {
+                    Name = "Drifter Dash Spin",
+                    AnimLibrary = DrifterAnimations.Effects,
+                    AnimName = DrifterAnimations.DashSpin,
+                    Color = WindColour,
+                    Hitbox = SpinHitbox,
+                    UseVanillaSound = VanillaCrest.BEAST,
+                    KnockbackMult = 0.5f,
+                },
+            ],
+        };
+
+        Strike = new ChargedAttack.Step
+        {
+            Name = "Drifter Strike",
+            AnimLibrary = DrifterAnimations.Effects,
+            AnimName = DrifterAnimations.Spin,
+            Color = WindColour,
+            Hitbox = SpinHitbox,
+            UseVanillaSound = VanillaCrest.BEAST,
+            KnockbackMult = 1.2f,
+            StunDamage = 1.5f,
+        };
+        moveset.ChargedSlash = new ChargedAttack
+        {
+            Name = "Drifter Needle Strike",
+            Steps = [Strike],
+        };
 
         ApplySettings(moveset);
         moveset.OnInitialized += () => OnInitialized(moveset);
@@ -24,25 +143,193 @@ internal static class DrifterMoveset
     /// <summary>Also changes attacks that have already been created.</summary>
     private static void ApplySettings(MovesetData moveset)
     {
+        // Hunter's values.
+        ((HeroConfigNeedleforge)moveset.HeroConfig!).SetAttackFields(
+            time: 0.35f, recovery: 0.15f, cooldown: Settings.AttackCooldown.Value,
+            quickSpeedMult: 1.5f, quickCooldown: Settings.QuickAttackCooldown.Value);
+
+        foreach (Attack side in new[] { moveset.Slash!, moveset.AltSlash!, moveset.WallSlash! })
+        {
+            side.DamageMult = Settings.SideDamage.Value;
+            side.Scale = new Vector2(Settings.SideLength.Value, Settings.SideThickness.Value);
+        }
+
+        Attack tornado = moveset.UpSlash!;
+        int hits = Settings.TornadoHits.Value;
+        tornado.MultiHitMultipliers = [.. Enumerable.Repeat(Settings.TornadoDamage.Value, hits)];
+        tornado.FramesBetweenMultiHits = PhysicsFrames(Settings.TornadoDuration.Value / hits);
+        tornado.Scale = Vector2.one * Settings.TornadoSize.Value;
+
+        Gust.DamageMult = Settings.GustDamage.Value;
+        Gust.Hitbox = Box(Settings.GustWidth.Value, Settings.GustHeight.Value);
+        Gust.TinkerHitbox = Box(Settings.GustWidth.Value, Settings.GustHeight.Value);
+        Gale.DamageMult = Settings.GaleDamage.Value;
+        Gale.Hitbox = Box(Settings.GaleWidth.Value, Settings.GaleHeight.Value);
+        Gale.TinkerHitbox = Box(Settings.GaleWidth.Value, Settings.GaleHeight.Value);
+
+        DashAttack.Step dash = moveset.DashSlash!.Steps[0];
+        dash.MultiHitMultipliers = [Settings.DashDamage.Value, Settings.DashDamage.Value];
+        dash.FramesBetweenMultiHits = PhysicsFrames(DrifterAnimations.DashSpinTime / 2f);
+        dash.Scale = Vector2.one * Settings.DashSize.Value;
+
+        Strike.DamageMult = Settings.StrikeDamage.Value;
+        Strike.Scale = Vector2.one * Settings.StrikeSize.Value;
     }
+
+    private static HeroConfigNeedleforge CreateHeroConfig()
+    {
+        HeroConfigNeedleforge config = ScriptableObject.CreateInstance<HeroConfigNeedleforge>();
+        config.name = DrifterCrestPlugin.CrestName;
+        config.heroAnimOverrideLib = DrifterAnimations.Hornet;
+        config.canBind = true;
+        config.SetCanUseAbilities(true);
+        config.wallSlashSlowdown = true;
+
+        config.SetCustomDownslash(DownGust.EventName, DownGust.Edit);
+
+        // Hunter's values.
+        config.SetDashStabFields(time: 0.14f, speed: -40f, bounceJumpSpeed: 18.6f);
+
+        // A hop into the spin, without being pushed back.
+        config.SetChargedSlashFields(recoils: false, doesKickoff: true);
+        return config;
+    }
+
+    private static Attack CreateThrust(string name) => new()
+    {
+        Name = name,
+        AnimLibrary = DrifterAnimations.Effects,
+        AnimName = DrifterAnimations.Pierce,
+        Color = WindColour,
+        UseVanillaSound = VanillaCrest.HUNTER,
+        Hitbox = LanceHitbox,
+        TinkerHitbox = LanceTinkerHitbox,
+        Position = SidePosition,
+        KnockbackMult = 0.6f,
+    };
 
     /// <summary>Runs every time a save is loaded, once Hornet and the attack objects exist.</summary>
     private static void OnInitialized(MovesetData moveset)
     {
         try
         {
+            HeroController hc = HeroController.instance;
+            _feetDepth = hc.transform.position.y - hc.col2d.bounds.min.y;
             Settings.Reload();
             ApplySettings(moveset);
 
             DrifterAnimations.Fill(
                 hunter: VanillaReferences.GetLibraryForCrestType(VanillaCrest.HUNTER)!,
-                shaman: VanillaReferences.GetLibraryForCrestType(VanillaCrest.SHAMAN)!,
-                wanderer: VanillaReferences.GetLibraryForCrestType(VanillaCrest.WANDERER)!);
+                beast: VanillaReferences.GetLibraryForCrestType(VanillaCrest.BEAST)!,
+                shaman: VanillaReferences.GetLibraryForCrestType(VanillaCrest.SHAMAN)!);
+            WindSprites.Find(hc);
+            WindSounds.Setup(hc);
+            Updraft.Find(hc);
+            Tornado.ClearCopies();
+            FixDashAttack(hc, moveset);
+            if (!hc.GetComponent<WindBlessing>())
+                hc.gameObject.AddComponent<WindBlessing>();
+
+            // The thrusts: a whoosh forwards, and a bounce off enemies hit in the air.
+            foreach (Attack side in new[] { moveset.Slash!, moveset.AltSlash!, moveset.WallSlash! })
+            {
+                NailAttackBase thrust = Nail(side);
+                // The wall slash points away from the wall, which its object is already turned for.
+                side.GameObject!.AddComponent<AttackWind>().Setup(thrust, Vector2.left, 3.5f);
+                side.GameObject!.AddComponent<WindPogo>().Setup(hc, thrust);
+            }
+
+            // The tornado draws itself and stays out for its whole duration.
+            NailSlash tornado = (NailSlash)Nail(moveset.UpSlash!);
+            tornado.dontAddRecoiler = true;
+            if (tornado.TryGetComponent(out NailSlashRecoil recoil))
+            {
+                tornado.EnemyDamager.HitResponded -= recoil.HitResponse;
+                UnityEngine.Object.Destroy(recoil);
+            }
+            tornado.EnemyDamager.direction = 90f;
+            tornado.gameObject.AddComponent<HiddenSprite>();
+            // It clinks off walls like any attack, but it's out for long after Hornet attacked,
+            // so it doesn't push her back.
+            foreach (NailSlashTerrainThunk thunk in tornado.GetComponentsInChildren<NailSlashTerrainThunk>(true))
+                thunk.doRecoil = false;
+            tornado.gameObject.AddComponent<Tornado>().Setup(tornado);
+
+            // The blasts draw themselves too, and push enemies down.
+            foreach (DownAttack blast in new[] { Gust, Gale })
+                blast.GameObject!.AddComponent<HiddenSprite>();
+
+            // The needle strike: a swirl of wind all around, and a bounce off enemies.
+            NailAttackBase strike = Nail(Strike);
+            SpinOutwards(strike);
+            strike.gameObject.AddComponent<AttackSpin>().Setup(strike, Settings.StrikeSound, spins: 1, time: 0.3f, radius: 1.7f * Settings.StrikeSize.Value);
+            strike.gameObject.AddComponent<WindPogo>().Setup(hc, strike);
+
+            // The dash attack: the same, twice over and smaller.
+            NailAttackBase dash = Nail(moveset.DashSlash!.Steps[0]);
+            SpinOutwards(dash);
+            dash.gameObject.AddComponent<AttackSpin>().Setup(dash, Settings.DashSound, spins: 2, time: DrifterAnimations.DashSpinTime, radius: 1.7f * Settings.DashSize.Value);
+            dash.gameObject.AddComponent<WindPogo>().Setup(hc, dash);
         }
         catch (Exception e)
         {
             // An exception here would stop every other modded crest from initializing too.
             DrifterCrestPlugin.Log.LogError($"Couldn't set up the Drifter moveset: {e}");
         }
+    }
+
+    private static NailAttackBase Nail(AttackBase attack) => attack.GameObject!.GetComponent<NailAttackBase>();
+
+    /// <summary>Knocks enemies away from Hornet, whichever side of her they're on.</summary>
+    private static void SpinOutwards(NailAttackBase attack) =>
+        attack.EnemyDamager.directionSourceOverride = DamageEnemies.DirectionSourceOverrides.CircleDirection;
+
+    /// <summary>How many physics steps make up <paramref name="seconds"/>.</summary>
+    private static int PhysicsFrames(float seconds) => Mathf.Max(1, Mathf.RoundToInt(seconds / Time.fixedDeltaTime));
+
+    /// <summary>
+    /// A box from Hornet's lower half down, as wide as <paramref name="width"/>, reaching
+    /// <paramref name="height"/> past her feet.
+    /// </summary>
+    private static Vector2[] Box(float width, float height)
+    {
+        float w = width / 2f, top = -_feetDepth * 0.4f, bottom = -_feetDepth - height;
+        return [new(-w, top), new(-w, bottom), new(w, bottom), new(w, top)];
+    }
+
+    /// <summary>
+    /// Needleforge points Beast's dash attack at the crest's own attack only when the crest's
+    /// down attack is Beast's too, so with any other down attack the leap spins without
+    /// attacking. This points it at the crest's attack as the slash starts.
+    /// </summary>
+    private static void FixDashAttack(HeroController hc, MovesetData moveset)
+    {
+        PlayMakerFSM sprint = hc.sprintFSM;
+        if (sprint == _fixedSprint)
+            return;
+        FsmState? slash = sprint.GetState("Warrior Slash");
+        if (slash == null)
+        {
+            DrifterCrestPlugin.Log.LogWarning("Couldn't find the sprint FSM's Warrior Slash; the dash attack won't hit.");
+            return;
+        }
+        FsmGameObject current = sprint.GetGameObjectVariable("Current Attack");
+        slash.InsertMethod(0, () =>
+        {
+            if (DrifterCrestPlugin.Crest.IsEquipped && moveset.DashSlash?.Steps[0].GameObject is GameObject spin && spin)
+                current.Value = spin;
+        });
+        _fixedSprint = sprint;
+    }
+
+    private static Vector2[] Circle(Vector2 centre, float radius, int points)
+    {
+        Vector2[] circle = new Vector2[points];
+        for (int i = 0; i < points; i++)
+        {
+            float angle = i * Mathf.PI * 2f / points;
+            circle[i] = centre + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+        }
+        return circle;
     }
 }
