@@ -227,6 +227,10 @@ internal static class DrifterMoveset
             Tornado.ClearCopies();
             if (!hc.GetComponent<WindBlessing>())
                 hc.gameObject.AddComponent<WindBlessing>();
+            if (!hc.GetComponent<AirSpeed>())
+                hc.gameObject.AddComponent<AirSpeed>();
+            if (!hc.GetComponent<GustLiftReset>())
+                hc.gameObject.AddComponent<GustLiftReset>();
 
             // The thrusts: a whoosh, and a bounce off enemies hit in the air.
             foreach (Attack side in new[] { moveset.Slash!, moveset.AltSlash!, moveset.WallSlash! })

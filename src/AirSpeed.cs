@@ -1,20 +1,74 @@
-using HarmonyLib;
+using System.Collections;
+using UnityEngine;
 
 namespace DrifterCrest;
 
-/// <summary>The crest's passive: Hornet moves faster while she's in the air.</summary>
-[HarmonyPatch(typeof(HeroController), nameof(HeroController.Move))]
-internal static class AirSpeedPatch
+/// <summary>
+/// The crest's passive: Hornet moves faster sideways while she's in the air, however she's
+/// moving: running, dashing, dash jumping or floating with Drifter's Cloak.
+/// </summary>
+/// <remarks>
+/// Those are each moved by different code, some of it in FSMs, so instead of changing each, this
+/// speeds her up only for the physics step itself. Just before the step it multiplies her
+/// sideways speed, and just after it divides it back, so the game always sees and sets her
+/// normal speeds and nothing builds up. Dividing also keeps a stop against a wall a stop.
+/// Runs after every other script's FixedUpdate, so it sees the speed they set.
+/// </remarks>
+[DefaultExecutionOrder(10000)]
+internal sealed class AirSpeed : MonoBehaviour
 {
-    private static void Postfix(HeroController __instance, float moveDirection, bool useInput)
+    private static readonly WaitForFixedUpdate AfterPhysics = new();
+
+    private HeroController _hc = null!;
+    private float _factor = 1f;
+    private bool _boosted;
+
+    private void Awake() => _hc = GetComponent<HeroController>();
+
+    private void OnEnable() => StartCoroutine(Restore());
+
+    private void OnDisable() => Unboost();
+
+    private void FixedUpdate()
     {
-        HeroController hc = __instance;
-        // The same cases where Move sets the speed from the input.
-        if (!useInput || hc.cState.wallSliding || hc.cState.onGround || !DrifterCrestPlugin.Crest.IsEquipped)
+        Unboost();
+        if (!Applies())
             return;
-        float extra = Settings.AirSpeed.Value - 1f;
-        if (extra <= 0f)
+        _factor = Settings.AirSpeed.Value;
+        if (_factor <= 1f)
             return;
-        hc.rb2d.linearVelocity += new UnityEngine.Vector2(moveDirection * hc.GetRunSpeed() * extra, 0f);
+        Vector2 v = _hc.rb2d.linearVelocity;
+        _hc.rb2d.linearVelocity = new Vector2(v.x * _factor, v.y);
+        _boosted = true;
+    }
+
+    private IEnumerator Restore()
+    {
+        while (true)
+        {
+            yield return AfterPhysics;
+            Unboost();
+        }
+    }
+
+    private void Unboost()
+    {
+        if (!_boosted)
+            return;
+        _boosted = false;
+        if (!_hc || !_hc.rb2d)
+            return;
+        Vector2 v = _hc.rb2d.linearVelocity;
+        _hc.rb2d.linearVelocity = new Vector2(v.x / _factor, v.y);
+    }
+
+    private bool Applies()
+    {
+        if (!DrifterCrestPlugin.Crest.IsEquipped || !_hc.rb2d)
+            return false;
+        HeroControllerStates s = _hc.cState;
+        // Knockback, scene transitions and dying keep their own speeds.
+        return !s.onGround && !s.wallSliding && !s.recoiling && !s.transitioning
+            && !s.dead && !s.hazardDeath && !s.hazardRespawning;
     }
 }

@@ -66,7 +66,8 @@ internal static class WindFx
     internal static int Scaled(int count) => Mathf.RoundToInt(count * 2f * Settings.WindAmount.Value);
 
     /// <summary>A particle system for streaks, which only ever come from Emit.</summary>
-    internal static ParticleSystem Create(string name)
+    /// <param name="texture">What each particle looks like, if not a streak.</param>
+    internal static ParticleSystem Create(string name, Texture2D? texture = null)
     {
         GameObject go = new(name);
         Object.DontDestroyOnLoad(go);
@@ -101,7 +102,7 @@ internal static class WindFx
 
         ParticleSystemRenderer renderer = ps.GetComponent<ParticleSystemRenderer>();
         renderer.renderMode = ParticleSystemRenderMode.Billboard;
-        renderer.material = new Material(Shader.Find("Sprites/Default")) { mainTexture = Art.LoadTexture("wind_streak") };
+        renderer.material = new Material(Shader.Find("Sprites/Default")) { mainTexture = texture ? texture! : Art.LoadTexture("wind_streak") };
 
         // Drawn just in front of Hornet.
         if (HeroController.instance && HeroController.instance.TryGetComponent(out MeshRenderer hero))

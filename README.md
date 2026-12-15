@@ -12,10 +12,12 @@ blasts of air, spinning round the spins and the tornado, and rising in the updra
 
 - **Side attack:** a long, thin thrust. Hitting an enemy while in the air bounces Hornet up, like
   a down attack.
-- **Down attack:** a square blast of air straight down. Holding the button keeps Hornet floating
-  in place while she charges for 0.65 seconds. Then she shoots a much bigger blast that deals
-  double damage and bounces her far higher than a normal pogo. Letting go during the charge
-  cancels it.
+- **Down attack:** a square blast of air straight down, which stays where it was blown and
+  leaves wisps of air behind like the Far Fields' updrafts. Each blast pushes Hornet back up a
+  little, less with each one until she lands. Holding the button keeps Hornet floating in place
+  while she charges for 0.65 seconds, even if the first blast hit an enemy. Then she shoots a
+  much bigger blast that deals double damage and bounces her far higher than a normal pogo.
+  Letting go during the charge cancels it.
 - **Up attack:** a tornado that stays where it appears, rising slowly for 0.9 seconds. It hits
   each enemy inside it 3 times for 0.35x damage. Several can be out at once.
 - **Needle Strike:** one large spin around Hornet, which knocks enemies away from her. Hitting an
@@ -25,7 +27,8 @@ blasts of air, spinning round the spins and the tornado, and rising in the updra
 - **Bind:** for 5 seconds afterwards, the next silk skill costs no silk and is 25% bigger, both
   the way it looks and what it hits. Sharpdart's look is mostly Hornet herself, so only its hitbox
   and burst grow. Rune Rage and Pale Nails are free too, but stay the same size.
-- **Passive:** Hornet moves 10% faster in the air.
+- **Passive:** Hornet moves 20% faster sideways in the air, including dashes, dash jumps and
+  floating with Drifter's Cloak.
 - **Tools:** 1 blue and 1 yellow slot, and 2 silk skill slots (Up + Cast and Down + Cast).
   Memory lockets unlock 1 more blue slot, 1 more yellow slot and 1 red slot (Cast).
 
@@ -39,8 +42,8 @@ manager. Changes take effect the next time a save is loaded.
   screen or a column of air under Hornet, how strong and how fast the clouds of air are, how far out
   the clouds round the spins are, and how many wind streaks the bind's wind makes.
 - **Side Slash, Down Slash, Tornado, Needle Strike, Dash Slash:** the damage and size of each
-  attack. The down attack also has how long to hold before charging, how long the charge takes
-  and how high the charged blast bounces Hornet. The tornado also has its number of hits,
+  attack. The down attack also has how long to hold before charging, how long the charge takes,
+  how high the charged blast bounces Hornet, and how hard the blasts push her back up. The tornado also has its number of hits,
   duration and how far it rises.
 - **Bind:** how long the free silk skill lasts, and how much bigger its hitbox is.
 - **Movement:** how much faster Hornet moves in the air.

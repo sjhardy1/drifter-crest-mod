@@ -23,10 +23,26 @@ internal sealed class DownGust : FsmStateAction
 
     private static HeroSlashBounceConfig? _bigBounce;
 
+    private const string Landed = "ATTACK LANDED", Tinked = "BOUNCE TINKED";
+
+    /// <summary>How long a blast keeps pushing Hornet up.</summary>
+    private const float PushTime = 0.12f;
+
     private HeroController _hc = null!;
     private Phase _phase;
-    private float _timer;
+    private float _timer, _push;
     private AudioSource? _chargeSound;
+
+    /// <summary>
+    /// A hit by the small blast while the button was still down, which bounces Hornet once it's
+    /// let go, unless she charges instead.
+    /// </summary>
+    private string? _heldBounce;
+
+    /// <summary>Set while this action sends a held bounce on, so that it doesn't hold it again.</summary>
+    private bool _sendingBounce;
+
+    public DownGust() => HandlesOnEvent = true;
 
     /// <summary>Until when the next bounce is the big one, because the charged blast hit.</summary>
     private static float _bigBounceUntil = -1f;
@@ -76,8 +92,36 @@ internal sealed class DownGust : FsmStateAction
 
         _phase = Phase.Gust;
         _timer = 0f;
+        _heldBounce = null;
+        _sendingBounce = false;
+        HandlesOnEvent = true;
         PlayPose(DrifterAnimations.DownGust);
         Blast(DrifterMoveset.Gust, Settings.GustWidth.Value, Settings.GustHeight.Value, big: false);
+        _push = GustLift.Begin(_hc, Settings.GustPush.Value);
+    }
+
+    /// <summary>
+    /// Holds back the small blast's bounce while the button is held, so that hitting an enemy
+    /// doesn't stop Hornet from charging. Returning true keeps the event from changing state.
+    /// </summary>
+    public override bool Event(FsmEvent fsmEvent)
+    {
+        if (_sendingBounce || _phase != Phase.Gust || fsmEvent == null || fsmEvent.Name is not (Landed or Tinked))
+            return false;
+        if (!AttackHeld || _hc.CheckTouchingGround())
+            return false;
+        _heldBounce ??= fsmEvent.Name;
+        return true;
+    }
+
+    /// <summary>Lets a held bounce happen after all, because Hornet let go instead of charging.</summary>
+    private void SendHeldBounce()
+    {
+        string name = _heldBounce!;
+        _heldBounce = null;
+        _sendingBounce = true;
+        Fsm.Event(FsmEvent.GetFsmEvent(name));
+        _sendingBounce = false;
     }
 
     public override void OnUpdate()
@@ -86,10 +130,20 @@ internal sealed class DownGust : FsmStateAction
         switch (_phase)
         {
             case Phase.Gust:
+                if (_timer < PushTime)
+                    GustLift.Push(_hc, _push);
+                // A tap that hit something bounces as soon as it's let go.
+                if (_heldBounce != null && !AttackHeld)
+                {
+                    SendHeldBounce();
+                    break;
+                }
                 if (_timer < Settings.HoldTime.Value)
                     break;
                 if (AttackHeld && !_hc.CheckTouchingGround())
                     StartCharge();
+                else if (_heldBounce != null)
+                    SendHeldBounce();
                 else if (_timer >= DrifterAnimations.GustTime)
                     Finish();
                 break;
@@ -104,7 +158,8 @@ internal sealed class DownGust : FsmStateAction
                 break;
 
             case Phase.Gale:
-                _hc.rb2d.linearVelocity = Vector2.zero;
+                // A push up as it goes off, then floating still until it's done.
+                _hc.rb2d.linearVelocity = _timer < PushTime ? new Vector2(0f, _push) : Vector2.zero;
                 if (_timer >= DrifterAnimations.GaleTime)
                     Finish();
                 break;
@@ -128,6 +183,8 @@ internal sealed class DownGust : FsmStateAction
 
     private void StartCharge()
     {
+        // Charging instead: what the small blast hit doesn't bounce her.
+        _heldBounce = null;
         _phase = Phase.Charge;
         _timer = 0f;
         _hc.AffectedByGravity(false);
@@ -145,6 +202,7 @@ internal sealed class DownGust : FsmStateAction
             _chargeSound!.Stop();
         PlayPose(DrifterAnimations.GaleDown);
         Blast(DrifterMoveset.Gale, Settings.GaleWidth.Value, Settings.GaleHeight.Value, big: true);
+        _push = GustLift.Begin(_hc, Settings.GalePush.Value);
         GlobalSettings.Camera.MainCameraShakeManager.DoShake(GlobalSettings.Camera.AverageShakeQuick, _hc, doFreeze: false);
     }
 
@@ -166,10 +224,10 @@ internal sealed class DownGust : FsmStateAction
         Vector2 feet = new(_hc.transform.position.x, _hc.col2d.bounds.min.y);
         float time = big ? DrifterAnimations.GaleTime + 0.2f : DrifterAnimations.GustTime + 0.12f;
         // The blast itself: a cylinder of rushing air with rings of air carried down it, stopping
-        // at whatever floor is below. The small one follows Hornet as she falls.
-        Transform? follow = big ? null : _hc.transform;
+        // at whatever floor is below, and wisps of air drifting off its ends. It stays where it
+        // was blown, even as Hornet moves on.
         WindColumn.Play(feet, Vector2.down, width, height, time, flow: big ? 30f : 24f,
-            alpha: big ? 1.5f : 1.3f, shoot: big ? 0.08f : 0.05f, follow: follow, rings: big ? 4 : 3);
+            alpha: big ? 1.5f : 1.3f, shoot: big ? 0.08f : 0.05f, rings: big ? 4 : 3, wisps: true);
         WindSprites.Play(WindSprites.Kind.Puff, feet, 0f, width * (big ? 1.1f : 0.9f), 1.6f, big ? 0.4f : 0.28f);
         WindSprites.Play(WindSprites.Kind.Ring, feet + Vector2.down * 0.2f, 0f, width * 0.7f, 1.8f, 0.25f, 0.9f);
 
@@ -183,7 +241,7 @@ internal sealed class DownGust : FsmStateAction
             foreach (Vector2 side in new[] { Vector2.left, Vector2.right })
             {
                 WindColumn.Play(impact + Vector2.up * 0.35f, side, big ? 0.9f : 0.7f, width * (big ? 1f : 0.8f),
-                    time * 0.8f, flow: 24f, alpha: 1.1f, shoot: 0.07f);
+                    time * 0.8f, flow: 24f, alpha: 1.1f, shoot: 0.07f, wisps: true);
             }
         }
         WindSounds.Play(big ? Settings.GaleSound : Settings.GustSound, big ? 1.8f : 1.4f);
@@ -240,4 +298,50 @@ internal static class GaleBouncePatch
         if (DownGust.TakeBigBounce() && DrifterCrestPlugin.Crest.IsEquipped)
             bounceConfig = DownGust.BigBounce(__instance);
     }
+}
+
+/// <summary>
+/// The push back up from each blast of air, whether it hits anything or not: not enough to
+/// bounce Hornet, but enough to feel. It gets weaker with each blast after the first until she
+/// lands, clings to a wall or bounces off something, so it can't be used to hover. The same as
+/// the Forgemaster Crest's down attack.
+/// </summary>
+internal static class GustLift
+{
+    private static float _strength = 1f;
+
+    /// <summary>Starts a push of up to <paramref name="speed"/>, and returns how fast it pushes.</summary>
+    internal static float Begin(HeroController hc, float speed)
+    {
+        Refresh(hc);
+        float push = speed * _strength;
+        _strength *= Settings.PushFalloff.Value;
+        return push;
+    }
+
+    /// <summary>Has to be called in every frame of the push.</summary>
+    internal static void Push(HeroController hc, float speed)
+    {
+        Rigidbody2D body = hc.rb2d;
+        if (body.linearVelocity.y < speed)
+            body.linearVelocity = new Vector2(body.linearVelocity.x, speed);
+    }
+
+    /// <summary>Called every frame, from <see cref="GustLiftReset"/>.</summary>
+    internal static void Refresh(HeroController hc)
+    {
+        HeroControllerStates state = hc.cState;
+        if (state.onGround || state.wallSliding || state.downSpikeBouncing)
+            _strength = 1f;
+    }
+}
+
+/// <summary>Restores the full push whenever Hornet lands, clings to a wall or bounces.</summary>
+internal sealed class GustLiftReset : MonoBehaviour
+{
+    private HeroController _hc = null!;
+
+    private void Awake() => _hc = GetComponent<HeroController>();
+
+    private void Update() => GustLift.Refresh(_hc);
 }

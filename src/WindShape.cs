@@ -78,7 +78,7 @@ internal static class WindCloud
         {
             if (!_texture)
             {
-                _texture = FindVanilla();
+                _texture = FindTexture(VanillaName);
                 if (!_texture)
                 {
                     DrifterCrestPlugin.Log.LogWarning($"Couldn't find the game's {VanillaName} texture, so the wind uses the mod's own.");
@@ -96,15 +96,16 @@ internal static class WindCloud
     }
 
     /// <summary>
-    /// The texture is in a bundle of shared textures that the HUD needs, so it's always loaded,
-    /// though the texture itself is only in memory in the Far Fields.
+    /// One of the game's textures, by name. The ones the wind uses are in bundles that the HUD
+    /// or Hornet need, so they're always loaded, though the textures themselves are only in
+    /// memory where something uses them, such as the Far Fields.
     /// </summary>
-    private static Texture2D? FindVanilla()
+    internal static Texture2D? FindTexture(string name)
     {
-        Texture2D? texture = Resources.FindObjectsOfTypeAll<Texture2D>().FirstOrDefault(t => t.name == VanillaName);
+        Texture2D? texture = Resources.FindObjectsOfTypeAll<Texture2D>().FirstOrDefault(t => t.name == name);
         if (texture)
             return texture;
-        string suffix = "/" + VanillaName + ".png";
+        string suffix = "/" + name + ".png";
         foreach (AssetBundle bundle in AssetBundle.GetAllLoadedAssetBundles())
         {
             if (!bundle || bundle.isStreamedSceneAssetBundle)
@@ -287,8 +288,9 @@ internal sealed class WindColumn : MonoBehaviour
     private AirRings _airRings = null!;
     private Transform? _follow;
     private Vector2 _origin, _offset, _dir;
-    private float _timer, _duration, _length, _width, _flow, _alpha, _shoot, _core, _seed;
+    private float _timer, _duration, _length, _width, _flow, _alpha, _shoot, _core, _seed, _wispsOwed;
     private int _rings;
+    private bool _wisps;
 
     /// <summary>
     /// How much of the texture's length a unit of the column covers: more than the game's
@@ -303,8 +305,10 @@ internal sealed class WindColumn : MonoBehaviour
     /// <param name="shoot">Seconds that the column takes to reach its full length.</param>
     /// <param name="rings">How many rings of air travel along it, up to 4.</param>
     /// <param name="core">How strong its middle is, compared with its sides. Low for air rushing round something.</param>
+    /// <param name="wisps">Whether wisps of air drift off its ends, like off the ends of the game's updrafts.</param>
     internal static WindColumn Play(Vector2 origin, Vector2 direction, float width, float length, float duration,
-        float flow, float alpha = 1f, float shoot = 0.06f, Transform? follow = null, int rings = 0, float core = 0.7f)
+        float flow, float alpha = 1f, float shoot = 0.06f, Transform? follow = null, int rings = 0, float core = 0.7f,
+        bool wisps = false)
     {
         WindColumn column = Get();
         column._follow = follow;
@@ -318,6 +322,8 @@ internal sealed class WindColumn : MonoBehaviour
         column._alpha = alpha;
         column._shoot = shoot;
         column._core = core;
+        column._wisps = wisps;
+        column._wispsOwed = 0f;
         column._rings = Mathf.Min(rings, MaxRings);
         column._seed = Random.Range(0f, 100f);
         column._timer = 0f;
@@ -353,12 +359,51 @@ internal sealed class WindColumn : MonoBehaviour
             return;
         }
         Draw();
+        if (_wisps)
+            Wisps();
     }
 
     private void OnDestroy()
     {
         _mesh?.Destroy();
         _airRings?.Destroy();
+    }
+
+    /// <summary>
+    /// Wisps of air drifting off it while it blows: carried on out of its ragged far end, unless
+    /// that's against something, trailing behind at its start, and all along it, so that as its
+    /// clouds fade away they leave one trail of wisps behind rather than two separate groups.
+    /// </summary>
+    private void Wisps()
+    {
+        float t = _timer / _duration;
+        if (t > 0.9f)
+            return;
+        _wispsOwed += Time.deltaTime * WindWisps.PerUnitWidth * _width;
+        int count = Mathf.FloorToInt(_wispsOwed);
+        _wispsOwed -= count;
+        float length = Mathf.Min(_width * 1.1f, 3f);
+        for (int i = 0; i < count; i++)
+        {
+            int c = Random.Range(Columns / 8, Columns - Columns / 8 + 1);
+            Vector2 along = _alongs[c];
+            // Along its length, carried with it, and more of them as its clouds fade.
+            int body = t < 0.5f ? 1 : 2;
+            for (int b = 0; b < body; b++)
+            {
+                int k = Random.Range(Columns / 8, Columns - Columns / 8 + 1);
+                WindWisps.Emit(_starts[k] + _alongs[k] * (_reach[k] * Random.Range(0.15f, 0.65f)), _alongs[k],
+                    _flow * 0.2f, _width * 0.55f, length * 0.9f, 0.8f);
+            }
+            if (t > 0.7f)
+                continue;
+            // The start, drifting slowly after the rest.
+            WindWisps.Emit(_starts[c] + along * (length * 0.2f), along, _flow * 0.08f, _width * 0.5f, length * 0.7f, 0.7f);
+            bool cut = _reach[c] < _length - 0.05f;
+            if (!cut)
+                // From where the clouds start to fade out, which is 55-85% of the way along.
+                WindWisps.Emit(_starts[c] + along * (_reach[c] * Random.Range(0.6f, 0.8f)), along, _flow * 0.3f, _width * 0.6f, length, 1f);
+        }
     }
 
     private void Draw()
@@ -413,7 +458,9 @@ internal sealed class WindColumn : MonoBehaviour
                     // Its end is ragged and changes all the time, unless it hit something there.
                     float ragged = 0.55f + 0.3f * Mathf.PerlinNoise(_seed + s * 1.6f, _timer * 2.4f);
                     float end = cut ? 1f : 1f - Mathf.SmoothStep(0f, 1f, (f - ragged) / (1.02f - ragged));
-                    float start = Mathf.Clamp01(f / 0.12f);
+                    // Its start is soft and ragged too.
+                    float soft = 0.1f + 0.15f * Mathf.PerlinNoise(_seed + 7f + s * 1.9f, _timer * 2.4f);
+                    float start = Mathf.SmoothStep(0f, 1f, f / soft);
                     Color colour = new(1f, 1f, 1f, Mathf.Clamp01(opacity * WindCloud.Layers[layer].Alpha * sides * end * start));
                     // Across, the clouds wrap round the cylinder, bunching up towards its edges.
                     float around = Mathf.Asin(Mathf.Clamp(s, -1f, 1f)) / (Mathf.PI / 2f);
@@ -580,5 +627,91 @@ internal sealed class WindRing : MonoBehaviour
             _mesh.Grid(first, Bands + 1, Segments + 1);
         }
         _mesh.Apply();
+    }
+}
+
+/// <summary>
+/// Wisps of air, the ones that drift off the ends of the game's updrafts in the Far Fields: its
+/// own wispy smoke, one of five shapes each, drawn out along the way they drift. One shared,
+/// world-space particle system draws them all.
+/// </summary>
+internal static class WindWisps
+{
+    private const string TextureName = "wispy_smoke_particle_effect";
+    private const int Frames = 5;
+
+    /// <summary>How many wisps leave each end a second, for each unit wide the wind is.</summary>
+    internal const float PerUnitWidth = 14f;
+
+    private static ParticleSystem? _system;
+    private static bool _missing;
+
+    private static ParticleSystem? System
+    {
+        get
+        {
+            if (_system || _missing)
+                return _system;
+            Texture2D? texture = WindCloud.FindTexture(TextureName);
+            if (!texture)
+            {
+                _missing = true;
+                DrifterCrestPlugin.Log.LogWarning($"Couldn't find the game's {TextureName} texture, so the wind has no wisps.");
+                return null;
+            }
+            _system = Create(texture!);
+            return _system;
+        }
+    }
+
+    /// <param name="direction">Which way it drifts. It's drawn out along that.</param>
+    /// <param name="width">How wide it is, across the way it drifts.</param>
+    /// <param name="length">How long it is, along the way it drifts.</param>
+    internal static void Emit(Vector2 position, Vector2 direction, float speed, float width, float length, float alpha)
+    {
+        ParticleSystem? system = System;
+        if (!system)
+            return;
+        Vector2 dir = direction.normalized;
+        // The picture's shapes are wide, so lying along the way it drifts they're drawn out into
+        // long tongues, as the game's are.
+        float rotation = WindFx.Facing(dir) + Random.Range(-8f, 8f);
+        system!.Emit(
+            new ParticleSystem.EmitParams
+            {
+                position = new Vector3(position.x, position.y, -0.02f),
+                velocity = dir * speed * Random.Range(0.7f, 1.3f),
+                startSize3D = new Vector3(length * Random.Range(0.8f, 1.3f), width * Random.Range(0.8f, 1.25f), 1f),
+                startLifetime = Random.Range(0.35f, 0.6f),
+                rotation = rotation,
+                startColor = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha * Settings.CloudOpacity.Value)),
+            },
+            count: 1);
+    }
+
+    private static ParticleSystem Create(Texture2D texture)
+    {
+        ParticleSystem ps = WindFx.Create("Drifter Wind Wisps", texture);
+
+        // Each is one of the texture's shapes, picked at random, for its whole life.
+        ParticleSystem.TextureSheetAnimationModule sheet = ps.textureSheetAnimation;
+        sheet.enabled = true;
+        sheet.mode = ParticleSystemAnimationMode.Grid;
+        sheet.numTilesX = 1;
+        sheet.numTilesY = Frames;
+        sheet.animation = ParticleSystemAnimationType.WholeSheet;
+        sheet.frameOverTime = new ParticleSystem.MinMaxCurve(0f, 0.999f);
+
+        // Fading in and out softly, and spreading out as they go.
+        Gradient fade = new();
+        fade.SetKeys(
+            [new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f)],
+            [new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.25f), new GradientAlphaKey(0f, 1f)]);
+        ParticleSystem.ColorOverLifetimeModule colour = ps.colorOverLifetime;
+        colour.color = fade;
+        ParticleSystem.SizeOverLifetimeModule size = ps.sizeOverLifetime;
+        size.enabled = true;
+        size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.85f, 1f, 1.3f));
+        return ps;
     }
 }

@@ -36,6 +36,9 @@ internal static class Settings
     internal static ConfigEntry<float> GaleWidth = null!;
     internal static ConfigEntry<float> GaleHeight = null!;
     internal static ConfigEntry<float> GaleBounce = null!;
+    internal static ConfigEntry<float> GustPush = null!;
+    internal static ConfigEntry<float> GalePush = null!;
+    internal static ConfigEntry<float> PushFalloff = null!;
 
     internal static ConfigEntry<float> TornadoDamage = null!;
     internal static ConfigEntry<int> TornadoHits = null!;
@@ -106,6 +109,13 @@ internal static class Settings
         GaleDamage = Damage(Down, "ChargedDamage", 2f);
         GaleWidth = Number(Down, "ChargedWidth", 3.6f, 0.5f, 12f, "How wide the charged blast is.");
         GaleHeight = Number(Down, "ChargedHeight", 6.6f, 0.5f, 12f, "How far below Hornet the charged blast reaches.");
+        GustPush = Number(Down, "Push", 5f, 0f, 30f,
+            "How fast each blast pushes Hornet back up, whether it hits anything or not, in units per second. "
+            + "She runs at 8.25, and a pogo bounces her at about 15.");
+        GalePush = Number(Down, "ChargedPush", 7f, 0f, 30f, "How fast the charged blast pushes Hornet back up.");
+        PushFalloff = Number(Down, "PushFalloff", 0.6f, 0f, 1f,
+            "The push gets multiplied by this with every blast in a row, until Hornet lands, clings to a wall "
+            + "or bounces off something. With 1 it never gets weaker.");
         GaleBounce = Number(Down, "ChargedBounce", 2.2f, 1f, 5f,
             "How much higher than a normal pogo Hornet bounces off something the charged blast hits.");
 
@@ -128,8 +138,8 @@ internal static class Settings
         BlessingHitbox = Number(Bind, "FreeSkillHitbox", 1.25f, 1f, 3f,
             "How much bigger the free silk skill's hitbox is. 1.25 is 25% bigger.");
 
-        AirSpeed = Number(Movement, "AirSpeed", 1.1f, 1f, 2f,
-            "Hornet moves this many times faster in the air. 1.1 is 10% faster.");
+        AirSpeed = Number(Movement, "AirSpeed", 1.2f, 1f, 2f,
+            "Hornet moves this many times faster in the air. 1.2 is 20% faster.");
 
         WindVolume = Number(Sounds, "Volume", 1f, 0f, 2f, "Volume of the crest's wind sounds. Above 1 makes them louder than the game's own sounds.");
         AttackSound = Sound("Attack", "hero_dash", "the whoosh of every needle attack");
@@ -138,7 +148,7 @@ internal static class Settings
         ChargeSound = Sound("Charge", "hornet_superjump_pt_3_charge_ready", "charging the down attack");
         GaleSound = Sound("ChargedBlast", "hornet_superjump_pt_7_hornet_jump_big_2d", "the charged blast");
         TornadoSound = Sound("Tornado", "hero_nail_art_cyclone_slash_short", "the tornado");
-        StrikeSound = Sound("NeedleStrike", "hornet_sprint_jump_first_spin", "the needle strike's spin");
+        StrikeSound = Sound("NeedleStrike", "hornet_forward_spin_single", "the needle strike's spin");
         DashSound = Sound("DashSpin", "hornet_forward_spin_single", "each spin of the dash attack");
         BlessingSound = Sound("FreeSkill", "wind_whistle", "binding and using the free silk skill");
 
