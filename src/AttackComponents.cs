@@ -91,7 +91,6 @@ internal sealed class WindPogo : MonoBehaviour
         _hitInAir = true;
         Vector2 target = what.transform.position;
         WindSprites.Play(WindSprites.Kind.Puff, target, 0f, 3f, 1.5f, 0.35f);
-        WindRing.Play(target, 0.6f, 2f, 0.8f, 0.35f, spin: Random.value < 0.5f ? 1.5f : -1.5f);
 
         // Moves that take control of Hornet bounce her once they give it back, the same way
         // vanilla dash attacks do, and the wind lifts her then. Anything else bounces when the
@@ -109,6 +108,12 @@ internal sealed class WindPogo : MonoBehaviour
             else
                 EndNeedleArt();
         }
+        // The dash attack's FSM has already bounced her off an enemy and given back control, at
+        // a pogo's height: this bounces her higher, now.
+        else if (_attack is DashStabNailAttack)
+        {
+            BounceNow();
+        }
         else
         {
             _bounceAtEnd = true;
@@ -120,6 +125,11 @@ internal sealed class WindPogo : MonoBehaviour
         if (!_bounceAtEnd || _hc.controlReqlinquished)
             return;
         _bounceAtEnd = false;
+        BounceNow();
+    }
+
+    private void BounceNow()
+    {
         _hc.AffectedByGravity(true);
         PogoHeight.Queue(Settings.PogoHeight.Value);
         _hc.DownspikeBounce(false);
@@ -193,15 +203,19 @@ internal sealed class AttackSpin : MonoBehaviour
 {
     private NailAttackBase _attack = null!;
     private BepInEx.Configuration.ConfigEntry<string> _sound = null!;
+    private BepInEx.Configuration.ConfigEntry<string>? _impact;
     private int _spins, _done;
     private float _time, _radius, _timer = -1f;
 
     /// <param name="time">How long all the turns take together.</param>
     /// <param name="radius">How far from Hornet the attack reaches.</param>
-    internal void Setup(NailAttackBase attack, BepInEx.Configuration.ConfigEntry<string> sound, int spins, float time, float radius)
+    /// <param name="impact">A heavier sound under the first turn.</param>
+    internal void Setup(NailAttackBase attack, BepInEx.Configuration.ConfigEntry<string> sound, int spins, float time, float radius,
+        BepInEx.Configuration.ConfigEntry<string>? impact = null)
     {
         _attack = attack;
         _sound = sound;
+        _impact = impact;
         _spins = spins;
         _time = time;
         _radius = radius;
@@ -224,6 +238,8 @@ internal sealed class AttackSpin : MonoBehaviour
         {
             _done++;
             WindSounds.Play(_sound, 1.4f, pitch: 1f + 0.1f * _done);
+            if (_done == 1 && _impact != null)
+                WindSounds.Play(_impact, 1.3f, pitchVariance: 0.03f);
             Vector2 centre = transform.position;
             // Hornet's facing flips the attack, and the way the swirl turns with it.
             int turn = transform.lossyScale.x > 0f ? 1 : -1;

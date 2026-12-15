@@ -46,7 +46,11 @@ internal static class DrifterMoveset
 
     private static MovesetData _moveset = null!;
 
-    private static readonly Vector2 SidePosition = new(0.3f, -0.3f);
+    /// <summary>Along Hornet's needle, which is level and low in the frames the thrust plays over.</summary>
+    private static readonly Vector2 SidePosition = new(0.3f, -0.52f);
+
+    /// <summary>The wall slash uses the game's own pose, with the needle higher.</summary>
+    private static readonly Vector2 WallSidePosition = new(0.3f, -0.3f);
 
     private static readonly Vector2 TornadoPosition = new(0f, 0.5f);
 
@@ -69,6 +73,7 @@ internal static class DrifterMoveset
         moveset.Slash = CreateThrust("Drifter Slash");
         moveset.AltSlash = CreateThrust("Drifter Slash Alt");
         moveset.WallSlash = CreateThrust("Drifter Wall Slash");
+        moveset.WallSlash.Position = WallSidePosition;
 
         moveset.UpSlash = new Attack
         {
@@ -263,7 +268,8 @@ internal static class DrifterMoveset
             // The needle strike: a swirl of wind all around, and a bounce off enemies.
             NailAttackBase strike = Nail(Strike);
             SpinOutwards(strike);
-            strike.gameObject.AddComponent<AttackSpin>().Setup(strike, Settings.StrikeSound, spins: 1, time: 0.3f, radius: 1.7f * Settings.StrikeSize.Value);
+            strike.gameObject.AddComponent<AttackSpin>().Setup(strike, Settings.StrikeSound, spins: 1, time: 0.3f, radius: 1.7f * Settings.StrikeSize.Value,
+                impact: Settings.StrikeImpactSound);
             strike.gameObject.AddComponent<WindPogo>().Setup(hc, strike);
 
             // The dash attack: the same, twice over and smaller.

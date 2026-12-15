@@ -51,9 +51,10 @@ manager. Changes take effect the next time a save is loaded.
   tornado also has its number of hits, duration and how far it rises.
 - **Bind:** how long the free silk skill lasts, and how much bigger its hitbox is.
 - **Movement:** how much faster Hornet moves in the air.
-- **Sounds:** which of the game's sounds each attack plays, by name, and their volume. The mod
-  has two of its own, wind_whistle and wind_gust. A volume above 1 makes them louder than the
-  game's own sounds.
+- **Sounds:** which of the game's sounds each attack plays, by name, and their volume. The
+  charged blast and the needle strike play a second, heavier sound under their own. The mod has
+  three sounds of its own, wind_whistle, wind_gust and wind_boom. A volume above 1 makes them
+  louder than the game's own sounds.
 
 ## Building
 

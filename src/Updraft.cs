@@ -75,6 +75,10 @@ internal static class Updraft
         {
             fx = Object.Instantiate(_template!);
             fx.name = "Drifter Updraft";
+            // It keeps to where it was made, every time it's turned on, unless it's told to
+            // keep to wherever it is then.
+            if (fx.TryGetComponent(out DeactivateAfterDelay deactivate))
+                deactivate.getPositionOnEnable = true;
             Object.DontDestroyOnLoad(fx);
             _pool.Add(fx);
         }
@@ -103,7 +107,7 @@ internal sealed class ScreenWind : MonoBehaviour
     private const int ColumnSteps = 4;
 
     /// <summary>How strong the clouds are, before CloudOpacity: much fainter than a column of them.</summary>
-    private const float Alpha = 0.16f;
+    private const float Alpha = 0.09f;
 
     private static ScreenWind? _instance;
 

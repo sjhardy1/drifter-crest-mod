@@ -63,6 +63,8 @@ internal static class Settings
     internal static ConfigEntry<string> GustSound = null!;
     internal static ConfigEntry<string> ChargeSound = null!;
     internal static ConfigEntry<string> GaleSound = null!;
+    internal static ConfigEntry<string> GaleImpactSound = null!;
+    internal static ConfigEntry<string> StrikeImpactSound = null!;
     internal static ConfigEntry<string> TornadoSound = null!;
     internal static ConfigEntry<string> StrikeSound = null!;
     internal static ConfigEntry<string> DashSound = null!;
@@ -151,8 +153,10 @@ internal static class Settings
         GustSound = Sound("Blast", "wind_gust", "the down attack's blast of air");
         ChargeSound = Sound("Charge", "hornet_superjump_pt_3_charge_ready", "charging the down attack");
         GaleSound = Sound("ChargedBlast", "hornet_superjump_pt_7_hornet_jump_big_2d", "the charged blast");
+        GaleImpactSound = Sound("ChargedBlastImpact", "wind_boom", "the thump under the charged blast");
         TornadoSound = Sound("Tornado", "hero_nail_art_cyclone_slash_short", "the tornado");
         StrikeSound = Sound("NeedleStrike", "hornet_forward_spin_single", "the needle strike's spin");
+        StrikeImpactSound = Sound("NeedleStrikeImpact", "hornet_reaper_needle_art", "the burst under the needle strike's spin");
         DashSound = Sound("DashSpin", "hornet_forward_spin_single", "each spin of the dash attack");
         BlessingSound = Sound("FreeSkill", "wind_whistle", "binding and using the free silk skill");
 
@@ -163,6 +167,9 @@ internal static class Settings
             if (entry.Value == "hornet_umbrella_open")
                 entry.Value = (string)entry.DefaultValue;
         }
+        // The needle strike's first heavier sound was too quiet to hear.
+        if (StrikeImpactSound.Value == "hornet_needle_art_release_burst")
+            StrikeImpactSound.Value = (string)StrikeImpactSound.DefaultValue;
 
         file.Save();
         file.SaveOnConfigSet = saves;

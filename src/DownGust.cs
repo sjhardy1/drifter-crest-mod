@@ -232,6 +232,9 @@ internal sealed class DownGust : FsmStateAction
             }
         }
         WindSounds.Play(big ? Settings.GaleSound : Settings.GustSound, big ? 1.8f : 1.4f);
+        // A deep thump under the charged blast, so it lands with weight.
+        if (big)
+            WindSounds.Play(Settings.GaleImpactSound, 1.6f, pitchVariance: 0.03f);
     }
 
     private void PlayPose(string clip) =>

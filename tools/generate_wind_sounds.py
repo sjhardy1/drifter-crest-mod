@@ -4,6 +4,8 @@
   updraft and the free silk skill.
 - wind_gust: a heavy, low blast of air that opens up and dies away, for the down attack. Mostly
   rumble, with only a little hiss on top, so that it isn't shrill.
+- wind_boom: a deep thump with a short crack on top and a rush of air dying away after it, for
+  the impact of the charged down attack.
 
 Both are noise through filters that sweep over time, so every run gives the same result.
 Run from anywhere: python tools/generate_wind_sounds.py
@@ -89,6 +91,27 @@ def gust():
     return mix * envelope(n, 0.04, 2.0)
 
 
+def boom():
+    n = int(RATE * 1.2)
+    t = np.arange(n) / RATE
+    rng = np.random.default_rng(23)
+    noise = rng.standard_normal(n)
+    # The thump: a low tone dropping in pitch, with its octave so small speakers still give it
+    # weight, pushed into soft clipping for punch.
+    pitch = 42 + 58 * np.exp(-t / 0.07)
+    phase = 2 * math.pi * np.cumsum(pitch) / RATE
+    thump = (np.sin(phase) + 0.35 * np.sin(2 * phase)) * np.exp(-t / 0.28) * np.clip(t / 0.004, 0, 1)
+    thump = np.tanh(2.2 * thump)
+    # The crack as it hits: a short burst of muffled noise.
+    crack = lowpass(lowpass(noise, np.full(n, 2600.0)), np.full(n, 3200.0)) * np.exp(-t / 0.025)
+    # The rush of air after it, closing as it dies away.
+    rush = lowpass(lowpass(noise, curve(n, [(0, 1600), (0.15, 900), (1, 150)])), np.full(n, 1800.0))
+    rush *= np.clip(t / 0.03, 0, 1) * np.exp(-t / 0.35)
+    mix = (1.0 * thump / np.abs(thump).max() + 0.4 * crack / np.abs(crack).max()
+           + 0.55 * rush / np.abs(rush).max())
+    return np.tanh(1.4 * mix)
+
+
 def save(name, samples):
     samples = samples / np.abs(samples).max() * 0.95
     data = (samples * 32767).astype("<i2").tobytes()
@@ -104,6 +127,7 @@ def save(name, samples):
 def main():
     save("wind_whistle", whistle())
     save("wind_gust", gust())
+    save("wind_boom", boom())
 
 
 if __name__ == "__main__":
