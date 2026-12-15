@@ -50,6 +50,7 @@ public partial class DrifterCrestPlugin : BaseUnityPlugin
         Crest.BindCompleteEvent += WindBlessing.Grant;
 
         AddToolSlots();
+        DrifterHudFrame.Setup(Crest);
         DrifterMoveset.Setup(Crest);
 
         Harmony harmony = new(Id);
@@ -63,13 +64,13 @@ public partial class DrifterCrestPlugin : BaseUnityPlugin
     {
         // Saves refer to slots by their order, so after release only ever add new ones to the
         // end. Skills and red tools share their bindings, so each of those needs a different one.
-        Crest.AddSkillSlot(AttackToolBinding.Up, new Vector2(0f, 2.6f), isLocked: false);
+        Crest.AddSkillSlot(AttackToolBinding.Up, new Vector2(0f, 2.25f), isLocked: false);
         Crest.AddBlueSlot(new Vector2(-1.7f, 1.1f), isLocked: false);
         Crest.AddYellowSlot(new Vector2(1.7f, 1.1f), isLocked: false);
-        Crest.AddSkillSlot(AttackToolBinding.Down, new Vector2(0f, -2.6f), isLocked: false);
+        Crest.AddSkillSlot(AttackToolBinding.Neutral, new Vector2(0f, 0.2f), isLocked: false);
 
         // Unlocked with memory lockets.
-        Crest.AddRedSlot(AttackToolBinding.Neutral, new Vector2(0f, 0.2f), isLocked: true);
+        Crest.AddRedSlot(AttackToolBinding.Down, new Vector2(0f, -2.4f), isLocked: true);
         Crest.AddBlueSlot(new Vector2(-1.7f, -1.2f), isLocked: true);
         Crest.AddYellowSlot(new Vector2(1.7f, -1.2f), isLocked: true);
 

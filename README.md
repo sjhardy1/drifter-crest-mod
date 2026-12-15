@@ -33,8 +33,8 @@ off an enemy sends a faint updraft rising across the whole screen, over everythi
   and burst grow. Rune Rage and Pale Nails are free too, but stay the same size.
 - **Passive:** Hornet moves 20% faster sideways in the air, including dashes, dash jumps and
   floating with Drifter's Cloak.
-- **Tools:** 1 blue and 1 yellow slot, and 2 silk skill slots (Up + Cast and Down + Cast).
-  Memory lockets unlock 1 more blue slot, 1 more yellow slot and 1 red slot (Cast).
+- **Tools:** 1 blue and 1 yellow slot, and 2 silk skill slots (Up + Cast and Cast).
+  Memory lockets unlock 1 more blue slot, 1 more yellow slot and 1 red slot (Down + Cast).
 
 ## Settings
 
@@ -62,6 +62,10 @@ manager. Changes take effect the next time a save is loaded.
    that `SilksongPluginsFolder` points at your r2modman profile's `BepInEx/plugins` folder.
 3. `dotnet build -c Release` builds the mod, installs it into that folder and packages it for
    Thunderstore in `thunderstore/dist`.
+
+The crest, the HUD frame round the silk orb and the icons are drawn by
+`python tools/generate_crest_art.py` (needs Pillow), which writes them into `Assets/` and
+`thunderstore/`.
 
 ## Dependencies
 
