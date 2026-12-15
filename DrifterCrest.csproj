@@ -53,6 +53,7 @@
   <ItemGroup>
     <!-- crest_example*.png is the design that the crest sprites are generated from. -->
     <EmbeddedResource Include="Assets/*.png" Exclude="Assets/crest_example*.png" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Assets/*.wav" LogicalName="%(Filename)%(Extension)" />
     <Folder Remove="thunderstore/temp;thunderstore/dist" />
     <None Include="README.md" Pack="True" PackagePath="README.md" />
     <None Include="thunderstore/icon.png" Pack="True" PackagePath="icon.png" />

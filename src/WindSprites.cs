@@ -32,6 +32,13 @@ internal static class WindSprites
     /// Plays one effect centred on <paramref name="position"/>.
     /// </summary>
     /// <param name="width">How wide it starts, in units. It grows to <paramref name="grow"/> times that.</param>
+    /// <summary>The picture of one kind, if Hornet had it.</summary>
+    internal static Sprite? Picture(Kind kind) => _sprites.TryGetValue(kind, out Sprite found) ? found : null;
+
+    internal static int Layer => _layer;
+
+    internal static int Order => _order;
+
     internal static void Play(Kind kind, Vector2 position, float angle, float width, float grow, float duration, float alpha = 1f, Vector2 drift = default)
     {
         WindSprite fx = Get();

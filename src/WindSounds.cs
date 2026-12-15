@@ -10,8 +10,8 @@ using Random = UnityEngine.Random;
 namespace DrifterCrest;
 
 /// <summary>
-/// Plays the game's own sounds by name, such as the whoosh of a dash or the umbrella opening.
-/// They come from what's already loaded along with Hornet, so nothing new is shipped.
+/// Plays sounds by name: the mod's own wind sounds, or the game's, such as the whoosh of a dash.
+/// The game's come from what's already loaded along with Hornet.
 /// </summary>
 internal static class WindSounds
 {
@@ -66,7 +66,9 @@ internal static class WindSounds
         if (_clips.TryGetValue(name, out AudioClip? cached) && cached)
             return cached;
 
-        AudioClip? clip = Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c.name == name)
+        // The mod's own sounds first, then the game's.
+        AudioClip? clip = Art.LoadSound(name)
+            ?? Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(c => c.name == name)
             ?? FromLoadedBundles(name);
         if (!clip)
             DrifterCrestPlugin.Log.LogWarning($"Couldn't find the sound \"{name}\".");

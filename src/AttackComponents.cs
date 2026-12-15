@@ -44,13 +44,21 @@ internal sealed class AttackWind : MonoBehaviour
             return;
         WindSounds.Play(Settings.AttackSound, _volume, pitch: 1.2f, pitchVariance: 0.1f);
         Vector2 dir = transform.TransformDirection(_direction).normalized;
-        Vector2 start = transform.TransformPoint(_direction.normalized * 0.3f);
+        Vector2 side = new(-dir.y, dir.x);
+        Vector2 start = HeroController.instance.transform.position;
         // How far the attack reaches in the world, with its scale.
         float reach = ((Vector2)transform.TransformVector(_direction.normalized * _reach)).magnitude;
-        // A tight rush of air along the thrust, stopping at walls.
-        WindColumn.Play(start, dir, 0.35f, 0.8f, reach, duration: 0.24f, flow: 34f, alpha: 0.85f, shoot: 0.05f,
-            follow: HeroController.instance.transform);
-        WindFx.Gust(start + dir * reach * 0.4f, dir, count: 10, speed: 24f, spread: 0.3f, length: 1.2f);
+        // Streaks of air rushing out from Hornet alongside the thrust, all parallel to it, at
+        // different heights, and gone by about the time they reach its tip.
+        int count = WindFx.Scaled(8);
+        for (int i = 0; i < count; i++)
+        {
+            float height = Random.Range(0.15f, 0.75f) * (i % 2 == 0 ? 1 : -1);
+            float speed = Random.Range(32f, 48f);
+            float lifetime = reach / speed * Random.Range(0.6f, 1f);
+            WindFx.Emit(start + side * height + dir * Random.Range(0f, 0.4f), dir * speed,
+                Random.Range(1.1f, 1.8f), lifetime, Random.Range(0.65f, 1f));
+        }
     }
 
     private void OnDestroy()
@@ -179,7 +187,7 @@ internal sealed class AttackSpin : MonoBehaviour
             Vector2 centre = transform.position;
             // Hornet's facing flips the attack, and the way the swirl turns with it.
             int turn = transform.lossyScale.x > 0f ? 1 : -1;
-            WindFx.Swirl(centre, _radius * 0.85f, 16, 18f, turn, 1.1f);
+            WindSwirl.Play(centre, _radius * 0.85f, 12, 16f, turn, 1.1f, lifetime: 0.3f, follow: transform);
             WindSprites.Play(WindSprites.Kind.Ring, centre, 0f, _radius * 2f, 1.3f, 0.3f, 0.85f);
             WindSprites.Play(WindSprites.Kind.Puff, centre, 0f, _radius * 1.8f, 1.4f, 0.3f, 0.7f);
         }

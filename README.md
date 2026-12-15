@@ -18,8 +18,8 @@ gust of wind, and the wind stops at walls, floors and ceilings like the attacks 
   each enemy inside it 3 times for 0.35x damage. Several can be out at once.
 - **Needle Strike:** one large spin around Hornet, which knocks enemies away from her. Hitting an
   enemy while in the air bounces her up.
-- **Dash attack:** Beast's leap forwards, with two smaller spins around Hornet. Hitting an enemy
-  while in the air bounces her up.
+- **Dash attack:** Beast's leap forwards, with two smaller spins around Hornet. Enemies can't
+  hurt her while she spins, and hitting one bounces her up.
 - **Bind:** for 5 seconds afterwards, the next silk skill costs no silk and is 25% bigger, both
   the way it looks and what it hits. Sharpdart's look is mostly Hornet herself, so only its hitbox
   and burst grow. Rune Rage and Pale Nails are free too, but stay the same size.
@@ -33,15 +33,17 @@ Start the game once with the mod, then edit
 `BepInEx/config/io.github.sjhardy1.driftercrest.cfg`, or use the config editor of your mod
 manager. Changes take effect the next time a save is loaded.
 
-- **Needle:** time between attacks, and how many wind streaks the attacks make.
+- **Needle:** time between attacks, how many wind streaks the attacks make, and whether
+  bouncing off an enemy sends wind up across the whole screen or a column of air under Hornet.
 - **Side Slash, Down Slash, Tornado, Needle Strike, Dash Slash:** the damage and size of each
   attack. The down attack also has how long to hold before charging, how long the charge takes
   and how high the charged blast bounces Hornet. The tornado also has its number of hits,
   duration and how far it rises.
 - **Bind:** how long the free silk skill lasts, and how much bigger its hitbox is.
 - **Movement:** how much faster Hornet moves in the air.
-- **Sounds:** which of the game's sounds each attack plays, by name, and their volume. A volume
-  above 1 makes them louder than the game's own sounds.
+- **Sounds:** which of the game's sounds each attack plays, by name, and their volume. The mod
+  has two of its own, wind_whistle and wind_gust. A volume above 1 makes them louder than the
+  game's own sounds.
 
 ## Building
 

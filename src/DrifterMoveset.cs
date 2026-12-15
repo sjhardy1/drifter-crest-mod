@@ -44,6 +44,8 @@ internal static class DrifterMoveset
     /// <summary>The sprint FSM that the dash attack fix was added to.</summary>
     private static PlayMakerFSM? _fixedSprint;
 
+    private static MovesetData _moveset = null!;
+
     private static readonly Vector2 SidePosition = new(0.3f, -0.3f);
 
     private static readonly Vector2 TornadoPosition = new(0f, 0.5f);
@@ -59,6 +61,7 @@ internal static class DrifterMoveset
     internal static void Setup(CrestData crest)
     {
         MovesetData moveset = crest.Moveset;
+        _moveset = moveset;
 
         // The down attacks read their type from the config, so this has to come first.
         moveset.HeroConfig = CreateHeroConfig();
@@ -98,26 +101,9 @@ internal static class DrifterMoveset
         moveset.DownSlash = Gust;
         moveset.AltDownSlash = Gale;
 
+        // Beast's leap. Needleforge replaces the dash attack with its own copy of Beast's, which
+        // ApplySettings turns into two spins of wind once it exists.
         moveset.UseVanillaDashSlash = VanillaCrest.BEAST;
-        moveset.DashSlash = new DashAttack
-        {
-            Name = "Drifter Dash Slash",
-            Steps =
-            [
-                // Both spins are one step, which hits each enemy twice. This kind of step
-                // doesn't bounce Hornet off everything it touches; WindPogo bounces her instead.
-                new DashAttack.StepEventless
-                {
-                    Name = "Drifter Dash Spin",
-                    AnimLibrary = DrifterAnimations.Effects,
-                    AnimName = DrifterAnimations.DashSpin,
-                    Color = WindColour,
-                    Hitbox = SpinHitbox,
-                    UseVanillaSound = VanillaCrest.BEAST,
-                    KnockbackMult = 0.5f,
-                },
-            ],
-        };
 
         Strike = new ChargedAttack.Step
         {
@@ -167,10 +153,22 @@ internal static class DrifterMoveset
         Gale.Hitbox = Box(Settings.GaleWidth.Value, Settings.GaleHeight.Value);
         Gale.TinkerHitbox = Box(Settings.GaleWidth.Value, Settings.GaleHeight.Value);
 
-        DashAttack.Step dash = moveset.DashSlash!.Steps[0];
-        dash.MultiHitMultipliers = [Settings.DashDamage.Value, Settings.DashDamage.Value];
-        dash.FramesBetweenMultiHits = PhysicsFrames(DrifterAnimations.DashSpinTime / 2f);
-        dash.Scale = Vector2.one * Settings.DashSize.Value;
+        if (moveset.DashSlash?.Steps.FirstOrDefault() is DashAttack.Step dash)
+        {
+            // Both spins are one step, which hits each enemy twice. The first enemy it hits
+            // bounces Hornet, as Beast's does.
+            dash.UseVanillaAnimLibrary = null;
+            dash.AnimLibrary = DrifterAnimations.Effects;
+            dash.AnimName = DrifterAnimations.DashSpin;
+            dash.Color = WindColour;
+            dash.Hitbox = SpinHitbox;
+            dash.TinkerHitbox = null;
+            dash.Position = Vector3.zero;
+            dash.KnockbackMult = 0.5f;
+            dash.MultiHitMultipliers = [Settings.DashDamage.Value, Settings.DashDamage.Value];
+            dash.FramesBetweenMultiHits = PhysicsFrames(DrifterAnimations.DashSpinTime / 2f);
+            dash.Scale = Vector2.one * Settings.DashSize.Value;
+        }
 
         Strike.DamageMult = Settings.StrikeDamage.Value;
         Strike.Scale = Vector2.one * Settings.StrikeSize.Value;
@@ -200,7 +198,8 @@ internal static class DrifterMoveset
         Name = name,
         AnimLibrary = DrifterAnimations.Effects,
         AnimName = DrifterAnimations.Pierce,
-        Color = WindColour,
+        // A plain needle thrust: the wind blows around it, not on it.
+        Color = Color.white,
         UseVanillaSound = VanillaCrest.HUNTER,
         Hitbox = LanceHitbox,
         TinkerHitbox = LanceTinkerHitbox,
@@ -226,7 +225,6 @@ internal static class DrifterMoveset
             WindSounds.Setup(hc);
             Updraft.Find(hc);
             Tornado.ClearCopies();
-            FixDashAttack(hc, moveset);
             if (!hc.GetComponent<WindBlessing>())
                 hc.gameObject.AddComponent<WindBlessing>();
 
@@ -270,6 +268,12 @@ internal static class DrifterMoveset
             SpinOutwards(dash);
             dash.gameObject.AddComponent<AttackSpin>().Setup(dash, Settings.DashSound, spins: 2, time: DrifterAnimations.DashSpinTime, radius: 1.7f * Settings.DashSize.Value);
             dash.gameObject.AddComponent<WindPogo>().Setup(hc, dash);
+            // Curled up spinning, she doesn't get hurt running into enemies.
+            dash.AttackStarting += () =>
+            {
+                if (DrifterCrestPlugin.Crest.IsEquipped)
+                    hc.parryInvulnTimer = Mathf.Max(hc.parryInvulnTimer, DrifterAnimations.DashSpinTime + 0.05f);
+            };
         }
         catch (Exception e)
         {
@@ -300,10 +304,12 @@ internal static class DrifterMoveset
     /// <summary>
     /// Needleforge points Beast's dash attack at the crest's own attack only when the crest's
     /// down attack is Beast's too, so with any other down attack the leap spins without
-    /// attacking. This points it at the crest's attack as the slash starts.
+    /// attacking. This points it at the crest's attack as the slash starts. The FSM is only
+    /// ready to change once Hornet has started.
     /// </summary>
-    private static void FixDashAttack(HeroController hc, MovesetData moveset)
+    internal static void FixDashAttack(HeroController hc)
     {
+        MovesetData moveset = _moveset;
         PlayMakerFSM sprint = hc.sprintFSM;
         if (sprint == _fixedSprint)
             return;
@@ -331,5 +337,21 @@ internal static class DrifterMoveset
             circle[i] = centre + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
         }
         return circle;
+    }
+}
+
+[HarmonyLib.HarmonyPatch(typeof(HeroController), "Start")]
+internal static class FixDashAttackPatch
+{
+    private static void Postfix(HeroController __instance)
+    {
+        try
+        {
+            DrifterMoveset.FixDashAttack(__instance);
+        }
+        catch (Exception e)
+        {
+            DrifterCrestPlugin.Log.LogError($"Couldn't fix the dash attack: {e}");
+        }
     }
 }

@@ -165,16 +165,14 @@ internal sealed class DownGust : FsmStateAction
         attack.StartAttack();
         Vector2 feet = new(_hc.transform.position.x, _hc.col2d.bounds.min.y);
         float time = big ? DrifterAnimations.GaleTime + 0.2f : DrifterAnimations.GustTime + 0.12f;
-        // The blast itself: a cone of rushing air, inside it a faster core, both stopping at
-        // whatever floor is below. The small one follows Hornet as she falls.
+        // The blast itself: a cylinder of rushing air with rings of air carried down it, stopping
+        // at whatever floor is below. The small one follows Hornet as she falls.
         Transform? follow = big ? null : _hc.transform;
-        WindColumn.Play(feet, Vector2.down, width * 0.5f, width, height, time, flow: big ? 34f : 26f,
-            alpha: 1f, shoot: big ? 0.08f : 0.05f, follow: follow);
-        WindColumn.Play(feet, Vector2.down, width * 0.25f, width * 0.55f, height, time * 0.85f, flow: big ? 48f : 38f,
-            alpha: 0.8f, shoot: big ? 0.06f : 0.04f, follow: follow);
+        WindColumn.Play(feet, Vector2.down, width, height, time, flow: big ? 30f : 24f,
+            alpha: big ? 0.7f : 0.55f, shoot: big ? 0.08f : 0.05f, follow: follow, rings: big ? 4 : 3);
         WindSprites.Play(WindSprites.Kind.Puff, feet, 0f, width * (big ? 1.1f : 0.9f), 1.6f, big ? 0.4f : 0.28f);
         WindSprites.Play(WindSprites.Kind.Ring, feet + Vector2.down * 0.2f, 0f, width * 0.7f, 1.8f, 0.25f, 0.9f);
-        WindFx.Gust(feet, Vector2.down, big ? 22 : 10, big ? 34f : 24f, width * 0.4f, big ? 1.6f : 1.2f);
+        WindFx.Gust(feet, Vector2.down, big ? 10 : 5, big ? 34f : 24f, width * 0.45f, big ? 1.6f : 1.2f);
 
         // Where it hits the floor, the air spreads out along it.
         float floor = Walls.Cast(feet, Vector2.down, height);
@@ -185,8 +183,8 @@ internal sealed class DownGust : FsmStateAction
             WindSprites.Play(WindSprites.Kind.Puff, impact + Vector2.up * 0.4f, 0f, width, 1.5f, 0.3f, 0.8f);
             foreach (Vector2 side in new[] { Vector2.left, Vector2.right })
             {
-                WindColumn.Play(impact + Vector2.up * 0.35f, side, 0.6f, big ? 1.1f : 0.8f, width * (big ? 1f : 0.8f),
-                    time * 0.8f, flow: 24f, alpha: 0.75f, shoot: 0.07f);
+                WindColumn.Play(impact + Vector2.up * 0.35f, side, big ? 0.9f : 0.7f, width * (big ? 1f : 0.8f),
+                    time * 0.8f, flow: 24f, alpha: 0.45f, shoot: 0.07f);
                 WindFx.Gust(impact + Vector2.up * 0.2f, side, big ? 9 : 5, big ? 26f : 18f, 0.2f, 1.1f);
             }
         }

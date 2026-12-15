@@ -18,6 +18,7 @@ internal static class Settings
     internal static ConfigEntry<float> AttackCooldown = null!;
     internal static ConfigEntry<float> QuickAttackCooldown = null!;
     internal static ConfigEntry<float> WindAmount = null!;
+    internal static ConfigEntry<bool> ScreenWideUpdraft = null!;
 
     internal static ConfigEntry<float> SideDamage = null!;
     internal static ConfigEntry<float> SideLength = null!;
@@ -73,6 +74,9 @@ internal static class Settings
             "Seconds between attacks while Hornet attacks faster than usual, such as with Flea Brew.");
         WindAmount = Number(Needle, "WindAmount", 1f, 0f, 3f,
             "How many wind streaks the needle attacks make. With 0 they make none.");
+        ScreenWideUpdraft = file.Bind(Needle, "ScreenWideUpdraft", true,
+            "When Hornet bounces off an enemy, wind rushes up across the whole screen. "
+            + "Turned off, a column of rising air carries her up instead.");
 
         SideDamage = Damage(Side, "Damage", 1f);
         SideLength = Number(Side, "Length", 1.25f, 0.5f, 3f,
@@ -101,11 +105,11 @@ internal static class Settings
         TornadoSize = Size(Up, "Size", "the tornado");
 
         StrikeDamage = Damage(Strike, "Damage", 2.5f);
-        StrikeSize = Number(Strike, "Size", 1.5f, 0.25f, 4f,
+        StrikeSize = Number(Strike, "Size", 2.2f, 0.25f, 4f,
             "How big the circle is. At 1 it reaches about 1.7 units from Hornet.");
 
         DashDamage = Damage(Dash, "DamagePerSpin", 1f);
-        DashSize = Number(Dash, "Size", 0.9f, 0.25f, 4f,
+        DashSize = Number(Dash, "Size", 1.3f, 0.25f, 4f,
             "How big the circles are. At 1 they reach about 1.7 units from Hornet.");
 
         BlessingTime = Number(Bind, "FreeSkillTime", 5f, 0f, 60f,
@@ -118,14 +122,22 @@ internal static class Settings
 
         WindVolume = Number(Sounds, "Volume", 1f, 0f, 2f, "Volume of the crest's wind sounds. Above 1 makes them louder than the game's own sounds.");
         AttackSound = Sound("Attack", "hero_dash", "the whoosh of every needle attack");
-        PogoSound = Sound("Pogo", "hornet_umbrella_open", "bouncing off an enemy");
-        GustSound = Sound("Blast", "hornet_umbrella_open", "the down attack's blast of air");
+        PogoSound = Sound("Pogo", "wind_whistle", "bouncing off an enemy");
+        GustSound = Sound("Blast", "wind_gust", "the down attack's blast of air");
         ChargeSound = Sound("Charge", "hornet_superjump_pt_3_charge_ready", "charging the down attack");
         GaleSound = Sound("ChargedBlast", "hornet_superjump_pt_7_hornet_jump_big_2d", "the charged blast");
         TornadoSound = Sound("Tornado", "hero_nail_art_cyclone_slash_short", "the tornado");
         StrikeSound = Sound("NeedleStrike", "hornet_sprint_jump_first_spin", "the needle strike's spin");
         DashSound = Sound("DashSpin", "hornet_forward_spin_single", "each spin of the dash attack");
-        BlessingSound = Sound("FreeSkill", "hornet_umbrella_open", "binding and using the free silk skill");
+        BlessingSound = Sound("FreeSkill", "wind_whistle", "binding and using the free silk skill");
+
+        // These used to be the umbrella opening, which doesn't sound much like wind. Settings
+        // still at that old default move to the new one.
+        foreach (ConfigEntry<string> entry in new[] { PogoSound, GustSound, BlessingSound })
+        {
+            if (entry.Value == "hornet_umbrella_open")
+                entry.Value = (string)entry.DefaultValue;
+        }
 
         file.Save();
         file.SaveOnConfigSet = saves;
@@ -160,7 +172,8 @@ internal static class Settings
 
     private static ConfigEntry<string> Sound(string key, string value, string what) => _file.Bind(
         Sounds, key, value,
-        $"The game's sound for {what}, by name. Any sound that's loaded along with Hornet works, "
-        + "such as hero_dash, hornet_umbrella_open, hornet_jump, hornet_backdash_parry, "
-        + "hornet_silk_sprint_start_burst or hero_nail_art_cyclone_slash_short. Empty for none.");
+        $"The sound for {what}, by name. The mod's own are wind_whistle and wind_gust. Any of the "
+        + "game's sounds that's loaded along with Hornet works too, such as hero_dash, "
+        + "hornet_umbrella_open, hornet_jump, hornet_backdash_parry, hornet_silk_sprint_start_burst "
+        + "or hero_nail_art_cyclone_slash_short. Empty for none.");
 }

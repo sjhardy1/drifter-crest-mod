@@ -50,7 +50,7 @@ internal sealed class WindBlessing : MonoBehaviour
         Vector2 centre = self._hc.transform.position;
         WindSprites.Play(WindSprites.Kind.Ring, centre, 0f, 2.5f, 1.8f, 0.4f);
         WindSprites.Play(WindSprites.Kind.Puff, centre, 0f, 2.4f, 1.5f, 0.35f);
-        WindFx.Swirl(centre, 1.4f, 14, 9f, 1);
+        WindSwirl.Play(centre, 1.4f, 12, 12f, 1, lifetime: 0.4f, follow: self._hc.transform);
         WindSounds.Play(Settings.BlessingSound, 0.7f, pitch: 0.9f);
     }
 
@@ -80,7 +80,7 @@ internal sealed class WindBlessing : MonoBehaviour
             return;
         // A breeze circling Hornet while the skill is free.
         _nextStreak = Time.time + 0.12f;
-        WindFx.Swirl(_hc.transform.position, 1.1f, 1, 6f, 1, 0.6f);
+        WindSwirl.Play(_hc.transform.position, 1.1f, 1, 9f, 1, 0.7f, lifetime: 0.35f, follow: _hc.transform);
     }
 
     /// <summary>The hero is about to cast a skill, which is free and enlarged if it's blessed.</summary>
