@@ -171,6 +171,7 @@ internal static class Settings
         if (StrikeImpactSound.Value == "hornet_needle_art_release_burst")
             StrikeImpactSound.Value = (string)StrikeImpactSound.DefaultValue;
 
+        CrestReset.Init(file);
         file.Save();
         file.SaveOnConfigSet = saves;
     }

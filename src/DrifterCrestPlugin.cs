@@ -39,8 +39,8 @@ public partial class DrifterCrestPlugin : BaseUnityPlugin
             CrestGlow: Art.LoadSprite("crest_glow", 100)
         );
 
-        // Available from the start until there's somewhere in the world to find it.
-        Crest.UnlockedAtStart = true;
+        // It's found in the Chapel of the Drifter.
+        Crest.UnlockedAtStart = false;
 
         // Needleforge hides crests from Eva otherwise. Her rewards need fixed numbers of slots, so
         // having more of them never puts one out of reach.
@@ -52,6 +52,8 @@ public partial class DrifterCrestPlugin : BaseUnityPlugin
         AddToolSlots();
         DrifterHudFrame.Setup(Crest);
         DrifterMoveset.Setup(Crest);
+
+        Chapel.Init();
 
         Harmony harmony = new(Id);
         harmony.PatchAll(typeof(DrifterCrestPlugin).Assembly);

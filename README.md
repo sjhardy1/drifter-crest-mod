@@ -3,7 +3,7 @@
 A Hollow Knight: Silksong mod that adds a new crest, the Drifter Crest.
 Requires version 1.1 or newer of the game.
 
-A crest themed around wind. It's available from the start. The needle attacks come with the
+A crest themed around wind, found in the Far Fields. The needle attacks come with the
 sound of wind, and most with wind you can see, which stops at walls, floors and ceilings like the
 attacks do. It's drawn with the clouds of air of the Far Fields' updrafts: rushing down the
 blasts of air, spinning round the spins and the tornado, and rising in the updrafts. Bouncing
@@ -64,6 +64,24 @@ manager. Changes take effect the next time a save is loaded.
   charged blast and the needle strike play a second, heavier sound under their own. The mod has
   three sounds of its own, wind_whistle, wind_gust and wind_boom. A volume above 1 makes them
   louder than the game's own sounds.
+
+## Finding the crest
+
+The crest is bound at the altar in the Chapel of the Drifter. Its door is in the Far Fields, in
+Bone_East_14: in the highest room of the right-hand part of the area, at the far left, on the
+ledge above the bone bridge. Once the crest has been taken, the chapel's candles go out, and on
+the way out the stone slides down and shuts the door for good
+behind Hornet, and she respawns in front of it until she rests at a bench.
+
+Anything lost by dying in the chapel can be picked up outside of its door.
+
+Rest at a bench before removing the mod if the crest was the last thing you got. The game would
+otherwise put Hornet back where it begins, since it doesn't know that respawn point.
+
+If your save file already has the crest from an earlier version and you'd like to find it
+properly, turn on `LockCrestOnNextLoad` in the mod's config file. It locks the crest again the
+next time a save file is loaded, reopens the chapel, gives back the lockets that were used on it,
+and turns itself off.
 
 ## Building
 
