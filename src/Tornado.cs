@@ -96,7 +96,7 @@ internal sealed class Tornado : MonoBehaviour
         transform.localPosition = _localPosition;
         _start = transform.position;
         _duration = Settings.TornadoDuration.Value;
-        _scale = Settings.TornadoSize.Value;
+        _scale = Settings.TornadoSize.Value * Longclaw.Size;
         _timer = 0f;
         _seed = Random.Range(0f, 100f);
         _ending = false;

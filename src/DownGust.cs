@@ -213,6 +213,9 @@ internal sealed class DownGust : FsmStateAction
     private void Blast(Needleforge.Attacks.DownAttack attack, float width, float height, bool big)
     {
         attack.StartAttack();
+        // The game makes the hitbox bigger for Longclaw as the attack starts.
+        width *= Longclaw.Size;
+        height *= Longclaw.Size;
         Vector2 feet = new(_hc.transform.position.x, _hc.col2d.bounds.min.y);
         float time = big ? DrifterAnimations.GaleTime + 0.2f : DrifterAnimations.GustTime + 0.12f;
         // The blast itself: a cylinder of rushing air with rings of air carried down it, stopping

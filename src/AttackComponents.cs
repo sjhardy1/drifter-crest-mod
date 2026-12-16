@@ -4,6 +4,52 @@ using UnityEngine;
 namespace DrifterCrest;
 
 /// <summary>
+/// The Longclaw tool, which makes needle attacks bigger. The game scales each attack's hitbox and
+/// sprite itself as it starts; the wind that this crest draws has to be scaled to match.
+/// </summary>
+internal static class Longclaw
+{
+    /// <summary>How many times bigger attacks are right now. The game's is 1.25 both ways.</summary>
+    internal static float Size =>
+        GlobalSettings.Gameplay.LongNeedleTool is { } tool && tool && tool.IsEquipped
+            ? GlobalSettings.Gameplay.LongNeedleMultiplier.x
+            : 1f;
+
+    /// <summary>
+    /// Needleforge puts each crest's attacks under an object named after it, and the steps of
+    /// attacks that have them a level further down.
+    /// </summary>
+    internal static bool IsDrifters(Transform attack)
+    {
+        for (Transform? parent = attack.parent; parent; parent = parent!.parent)
+        {
+            if (parent!.name is DrifterCrestPlugin.CrestName or DrifterCrestPlugin.EvolvedName)
+                return true;
+        }
+        return false;
+    }
+}
+
+/// <summary>
+/// Needleforge gives every attack a travel component, even one that doesn't travel, and that
+/// tells the game the attack handles Longclaw itself, which only travelling attacks do: the game
+/// then leaves it the size it had when it was made. This gives this crest's attacks back to the
+/// game, which makes them bigger as they start, like its own.
+/// </summary>
+[HarmonyLib.HarmonyPatch(typeof(NailSlashTravel), "Awake")]
+internal static class LongclawPatch
+{
+    private static readonly HarmonyLib.AccessTools.FieldRef<NailAttackBase, bool> Handled =
+        HarmonyLib.AccessTools.FieldRefAccess<NailAttackBase, bool>("overrideLongNeedleScale");
+
+    private static void Postfix(NailSlashTravel __instance)
+    {
+        if (!__instance.enabled && Longclaw.IsDrifters(__instance.transform) && __instance.TryGetComponent(out NailAttackBase attack))
+            Handled(attack) = false;
+    }
+}
+
+/// <summary>
 /// For attacks that draw themselves: their own sprite only times the hitbox, so it's never shown.
 /// </summary>
 internal sealed class HiddenSprite : MonoBehaviour
@@ -205,7 +251,7 @@ internal sealed class AttackSpin : MonoBehaviour
     private BepInEx.Configuration.ConfigEntry<string> _sound = null!;
     private BepInEx.Configuration.ConfigEntry<string>? _impact;
     private int _spins, _done;
-    private float _time, _radius, _timer = -1f;
+    private float _time, _radius, _size = 1f, _timer = -1f;
 
     /// <param name="time">How long all the turns take together.</param>
     /// <param name="radius">How far from Hornet the attack reaches.</param>
@@ -228,6 +274,7 @@ internal sealed class AttackSpin : MonoBehaviour
             return;
         _timer = 0f;
         _done = 0;
+        _size = Longclaw.Size;
     }
 
     private void Update()
@@ -245,11 +292,12 @@ internal sealed class AttackSpin : MonoBehaviour
             int turn = transform.lossyScale.x > 0f ? 1 : -1;
             // Its inside overlaps the edge of the spin, so there's no gap between them.
             float turnTime = _time / _spins;
-            float radius = _radius * Settings.SpinCloudRadius.Value;
-            WindRing.Play(centre, radius, radius * 1.2f, _radius * 0.45f, turnTime + 0.3f,
+            float reach = _radius * _size;
+            float radius = reach * Settings.SpinCloudRadius.Value;
+            WindRing.Play(centre, radius, radius * 1.2f, reach * 0.45f, turnTime + 0.3f,
                 spin: turn * 0.8f / turnTime, alpha: 1.2f, follow: transform);
-            WindSprites.Play(WindSprites.Kind.Ring, centre, 0f, _radius * 2f, 1.3f, 0.3f, 0.85f);
-            WindSprites.Play(WindSprites.Kind.Puff, centre, 0f, _radius * 1.8f, 1.4f, 0.3f, 0.7f);
+            WindSprites.Play(WindSprites.Kind.Ring, centre, 0f, reach * 2f, 1.3f, 0.3f, 0.85f);
+            WindSprites.Play(WindSprites.Kind.Puff, centre, 0f, reach * 1.8f, 1.4f, 0.3f, 0.7f);
         }
         _timer += Time.deltaTime;
         if (_done >= _spins)
