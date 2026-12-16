@@ -67,6 +67,9 @@ The crest is bound at the altar in the Chapel of the Drifter. Its door is in the
 Bone_East_14: in the highest room of the right-hand part of the area, at the far left, on the
 ledge above the bone bridge.
 
+
+  ![Location](https://raw.githubusercontent.com/sjhardy1/drifter-crest-mod/master/media/drifter-location.png)
+
 The Seamstress has something to say about the crest the next time Hornet talks to her, once
 they've met, and promises to share her memories of a Drifter as Hornet grows stronger. She gives
 a memory locket for the crest's locked slots each time Hornet comes back after one of these:
