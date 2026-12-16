@@ -10,15 +10,16 @@ namespace DrifterCrest;
 /// </summary>
 internal static class CrestReset
 {
-    private const string LocketName = "Crest Socket Unlocker";
+    internal const string LocketName = "Crest Socket Unlocker";
 
     private static ConfigEntry<bool> _requested = null!;
 
     internal static void Init(ConfigFile config) => _requested = config.Bind(
         "Testing", "LockCrestOnNextLoad", false,
         "Locks the Drifter crest again in the next save file that's loaded, so that it can be "
-        + "found in the Chapel of the Drifter again. Memory lockets used on it are given back. Turns "
-        + "itself off afterwards.");
+        + "found in the Chapel of the Drifter again. Memory lockets used on it are given back, and "
+        + "the Seamstress will talk about it again, taking back the lockets she gave. Turns itself "
+        + "off afterwards.");
 
     internal static void RunIfRequested()
     {
@@ -28,6 +29,7 @@ internal static class CrestReset
         try
         {
             Run();
+            SeamstressTalk.Forget();
         }
         catch (Exception e)
         {

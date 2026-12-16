@@ -70,10 +70,15 @@ manager. Changes take effect the next time a save is loaded.
 The crest is bound at the altar in the Chapel of the Drifter. Its door is in the Far Fields, in
 Bone_East_14: in the highest room of the right-hand part of the area, at the far left, on the
 ledge above the bone bridge. Once the crest has been taken, the chapel's candles go out, and on
-the way out the stone slides down and shuts the door for good
-behind Hornet, and she respawns in front of it until she rests at a bench.
+the way out the stone slides down and shuts the door for good behind Hornet. She respawns in
+front of it until she rests at a bench.
 
 Anything lost by dying in the chapel can be picked up outside of its door.
+
+The Seamstress has something to say about the crest the next time Hornet talks to her, once
+they've met, and promises to share her memories of a Drifter as Hornet grows stronger. She gives
+a memory locket for the crest's locked slots each time Hornet comes back after one of these:
+defeating Widow, waking the Citadel, and defeating Lace in the Cradle.
 
 Rest at a bench before removing the mod if the crest was the last thing you got. The game would
 otherwise put Hornet back where it begins, since it doesn't know that respawn point.
@@ -81,7 +86,7 @@ otherwise put Hornet back where it begins, since it doesn't know that respawn po
 If your save file already has the crest from an earlier version and you'd like to find it
 properly, turn on `LockCrestOnNextLoad` in the mod's config file. It locks the crest again the
 next time a save file is loaded, reopens the chapel, gives back the lockets that were used on it,
-and turns itself off.
+lets the Seamstress talk about it again (taking back the lockets she gave), and turns itself off.
 
 ## Building
 

@@ -54,6 +54,7 @@ public partial class DrifterCrestPlugin : BaseUnityPlugin
         DrifterMoveset.Setup(Crest);
 
         Chapel.Init();
+        SeamstressTalk.Init();
 
         Harmony harmony = new(Id);
         harmony.PatchAll(typeof(DrifterCrestPlugin).Assembly);

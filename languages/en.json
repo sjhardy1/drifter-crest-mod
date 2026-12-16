@@ -1,4 +1,8 @@
 {
     "CREST_NAME": "Drifter",
-    "CREST_DESC": "Ride the wind and strike with gusts of air. Bind to enhance your Silk abilities."
+    "CREST_DESC": "Ride the wind and strike with gusts of air. Bind to enhance your Silk abilities.",
+    "SEAMSTRESS_DRIFTER_CREST": "Agh! I smell a familiar scent from your shell... this must be the essence of a Drifter.<hpage>It was not originally my own power, but it was gifted to me by one who could no longer use it himself.<page>Ha! Well, I suppose that’s one way of looking at it.<page>Now! What’s done is done. Just remember to use that power wisely, m’dear.<page>Once you’ve grown a bit stronger, come back here, and I’ll impart upon you a bit of my knowledge regarding a certain Drifter.",
+    "SEAMSTRESS_DRIFTER_WIDOW": "Oho? It seems you’ve bested quite the troublesome figure. Here’s a piece of my memories.",
+    "SEAMSTRESS_DRIFTER_CITADEL": "The Citadel? Now aren’t you a tough one... here, another piece of my memory, as promised.",
+    "SEAMSTRESS_DRIFTER_CRADLE": "Amazing! Seems like you’ve really accomplished a lot, dear. Now, here’s the last piece of memory I wanted to give you."
 }
