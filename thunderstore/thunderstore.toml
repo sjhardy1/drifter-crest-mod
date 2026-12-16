@@ -3,9 +3,9 @@ schemaVersion = "0.0.1"
 
 [package]
 # The name of the team you are publishing as
-namespace = "sjhardy1"
+namespace = "HardyMods"
 # max 250 characters
-description = "Adds the Drifter Crest."
+description = "Adds the Drifter Crest. Ride the wind and strike with gusts of air. Bind to enhance your Silk abilities."
 
 # Replace this with a correct repo URL if the default is not accurate
 websiteUrl = "https://github.com/sjhardy1/drifter-crest-mod"
@@ -44,4 +44,4 @@ communities = [ "hollow-knight-silksong" ]
 
 [publish.categories]
 # available categories can be found at https://github.com/thunderstore-io/ecosystem-schema/blob/master/games/data/hollow-knight-silksong.yml
-hollow-knight-silksong = [ "mods", "custom-crests" ]
+hollow-knight-silksong = [ "mods", "custom-crests", "ai-generated" ]
