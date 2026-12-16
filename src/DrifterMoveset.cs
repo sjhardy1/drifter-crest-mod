@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using HutongGames.PlayMaker;
 using Needleforge.Attacks;
@@ -9,10 +10,11 @@ using UnityEngine;
 namespace DrifterCrest;
 
 /// <summary>
-/// Defines the crest's attacks. In hitboxes, negative X is in front of Hornet and (0, 0) is the
-/// middle of her idle sprite; rotation and scale are applied to the hitbox as well as the sprite.
+/// Defines the crest's attacks, which each version of the crest has its own copy of. In
+/// hitboxes, negative X is in front of Hornet and (0, 0) is the middle of her idle sprite;
+/// rotation and scale are applied to the hitbox as well as the sprite.
 /// </summary>
-internal static class DrifterMoveset
+internal sealed class DrifterMoveset
 {
     /// <summary>A pale blue, so the borrowed sprites look like air.</summary>
     private static readonly Color WindColour = new(0.82f, 0.94f, 1f, 0.9f);
@@ -44,7 +46,16 @@ internal static class DrifterMoveset
     /// <summary>The sprint FSM that the dash attack fix was added to.</summary>
     private static PlayMakerFSM? _fixedSprint;
 
-    private static MovesetData _moveset = null!;
+    /// <summary>The Hornet that what all versions share was last set up for.</summary>
+    private static HeroController? _sharedSetupFor;
+
+    private static readonly List<DrifterMoveset> All = [];
+
+    /// <summary>The attacks of the version of the crest that's equipped, if one is.</summary>
+    internal static DrifterMoveset? Current => All.FirstOrDefault(set => set.Crest.IsEquipped);
+
+    internal readonly CrestData Crest;
+    private readonly MovesetData _moveset;
 
     /// <summary>Along Hornet's needle, which is level and low in the frames the thrust plays over.</summary>
     private static readonly Vector2 SidePosition = new(0.3f, -0.52f);
@@ -55,15 +66,18 @@ internal static class DrifterMoveset
     private static readonly Vector2 TornadoPosition = new(0f, 0.5f);
 
     /// <summary>The tap down attack: a short blast of air.</summary>
-    internal static DownAttack Gust { get; private set; } = null!;
+    internal readonly DownAttack Gust;
 
     /// <summary>The charged down attack: a much bigger blast.</summary>
-    internal static DownAttack Gale { get; private set; } = null!;
+    internal readonly DownAttack Gale;
 
-    internal static ChargedAttack.Step Strike { get; private set; } = null!;
+    private readonly ChargedAttack.Step Strike;
 
-    internal static void Setup(CrestData crest)
+    internal static void Setup(CrestData crest) => All.Add(new DrifterMoveset(crest));
+
+    private DrifterMoveset(CrestData crest)
     {
+        Crest = crest;
         MovesetData moveset = crest.Moveset;
         _moveset = moveset;
 
@@ -127,13 +141,14 @@ internal static class DrifterMoveset
             Steps = [Strike],
         };
 
-        ApplySettings(moveset);
-        moveset.OnInitialized += () => OnInitialized(moveset);
+        ApplySettings();
+        moveset.OnInitialized += OnInitialized;
     }
 
     /// <summary>Also changes attacks that have already been created.</summary>
-    private static void ApplySettings(MovesetData moveset)
+    private void ApplySettings()
     {
+        MovesetData moveset = _moveset;
         // Hunter's values.
         ((HeroConfigNeedleforge)moveset.HeroConfig!).SetAttackFields(
             time: 0.35f, recovery: 0.15f, cooldown: Settings.AttackCooldown.Value,
@@ -179,16 +194,17 @@ internal static class DrifterMoveset
         Strike.Scale = Vector2.one * Settings.StrikeSize.Value;
     }
 
-    private static HeroConfigNeedleforge CreateHeroConfig()
+    private HeroConfigNeedleforge CreateHeroConfig()
     {
         HeroConfigNeedleforge config = ScriptableObject.CreateInstance<HeroConfigNeedleforge>();
-        config.name = DrifterCrestPlugin.CrestName;
+        config.name = Crest.name;
         config.heroAnimOverrideLib = DrifterAnimations.Hornet;
         config.canBind = true;
         config.SetCanUseAbilities(true);
         config.wallSlashSlowdown = true;
 
-        config.SetCustomDownslash(DownGust.EventName, DownGust.Edit);
+        // Each version needs its own event, or both would start the same one's states.
+        config.SetCustomDownslash(Crest.name.ToUpperInvariant() + " DOWNSLASH", Edit);
 
         // Hunter's values.
         config.SetDashStabFields(time: 0.14f, speed: -40f, bounceJumpSpeed: 18.6f);
@@ -212,32 +228,23 @@ internal static class DrifterMoveset
         KnockbackMult = 0.6f,
     };
 
+    /// <summary>The down attack's states. See <c>HeroConfigNeedleforge.FsmEdit</c>.</summary>
+    private void Edit(PlayMakerFSM fsm, FsmState start, out FsmState[] endStates) =>
+        DownGust.Edit(this, fsm, start, out endStates);
+
     /// <summary>Runs every time a save is loaded, once Hornet and the attack objects exist.</summary>
-    private static void OnInitialized(MovesetData moveset)
+    private void OnInitialized()
     {
         try
         {
             HeroController hc = HeroController.instance;
-            _feetDepth = hc.transform.position.y - hc.col2d.bounds.min.y;
-            Settings.Reload();
-            ApplySettings(moveset);
-
-            DrifterAnimations.Fill(
-                hunter: VanillaReferences.GetLibraryForCrestType(VanillaCrest.HUNTER)!,
-                beast: VanillaReferences.GetLibraryForCrestType(VanillaCrest.BEAST)!,
-                shaman: VanillaReferences.GetLibraryForCrestType(VanillaCrest.SHAMAN)!);
-            WindSprites.Find(hc);
-            WindSounds.Setup(hc);
-            Updraft.Find(hc);
-            Tornado.ClearCopies();
-            if (!hc.GetComponent<WindBlessing>())
-                hc.gameObject.AddComponent<WindBlessing>();
-            if (!hc.GetComponent<BlessedSkills>())
-                hc.gameObject.AddComponent<BlessedSkills>();
-            if (!hc.GetComponent<AirSpeed>())
-                hc.gameObject.AddComponent<AirSpeed>();
-            if (!hc.GetComponent<GustLiftReset>())
-                hc.gameObject.AddComponent<GustLiftReset>();
+            if (_sharedSetupFor != hc)
+            {
+                SetupShared(hc);
+                _sharedSetupFor = hc;
+            }
+            ApplySettings();
+            MovesetData moveset = _moveset;
 
             // The thrusts: a whoosh, and a bounce off enemies hit in the air.
             foreach (Attack side in new[] { moveset.Slash!, moveset.AltSlash!, moveset.WallSlash! })
@@ -292,15 +299,39 @@ internal static class DrifterMoveset
             // Curled up spinning, she doesn't get hurt running into enemies.
             dash.AttackStarting += () =>
             {
-                if (DrifterCrestPlugin.Crest.IsEquipped)
+                if (Crest.IsEquipped)
                     hc.parryInvulnTimer = Mathf.Max(hc.parryInvulnTimer, DrifterAnimations.DashSpinTime + 0.05f);
             };
         }
         catch (Exception e)
         {
             // An exception here would stop every other modded crest from initializing too.
-            DrifterCrestPlugin.Log.LogError($"Couldn't set up the Drifter moveset: {e}");
+            DrifterCrestPlugin.Log.LogError($"Couldn't set up the {Crest.name} moveset: {e}");
         }
+    }
+
+    /// <summary>What every version of the crest uses, set up once for each Hornet.</summary>
+    private static void SetupShared(HeroController hc)
+    {
+        _feetDepth = hc.transform.position.y - hc.col2d.bounds.min.y;
+        Settings.Reload();
+
+        DrifterAnimations.Fill(
+            hunter: VanillaReferences.GetLibraryForCrestType(VanillaCrest.HUNTER)!,
+            beast: VanillaReferences.GetLibraryForCrestType(VanillaCrest.BEAST)!,
+            shaman: VanillaReferences.GetLibraryForCrestType(VanillaCrest.SHAMAN)!);
+        WindSprites.Find(hc);
+        WindSounds.Setup(hc);
+        Updraft.Find(hc);
+        Tornado.ClearCopies();
+        if (!hc.GetComponent<WindBlessing>())
+            hc.gameObject.AddComponent<WindBlessing>();
+        if (!hc.GetComponent<BlessedSkills>())
+            hc.gameObject.AddComponent<BlessedSkills>();
+        if (!hc.GetComponent<AirSpeed>())
+            hc.gameObject.AddComponent<AirSpeed>();
+        if (!hc.GetComponent<GustLiftReset>())
+            hc.gameObject.AddComponent<GustLiftReset>();
     }
 
     private static NailAttackBase Nail(AttackBase attack) => attack.GameObject!.GetComponent<NailAttackBase>();
@@ -330,7 +361,6 @@ internal static class DrifterMoveset
     /// </summary>
     internal static void FixDashAttack(HeroController hc)
     {
-        MovesetData moveset = _moveset;
         PlayMakerFSM sprint = hc.sprintFSM;
         if (sprint == _fixedSprint)
             return;
@@ -343,7 +373,7 @@ internal static class DrifterMoveset
         FsmGameObject current = sprint.GetGameObjectVariable("Current Attack");
         slash.InsertMethod(0, () =>
         {
-            if (DrifterCrestPlugin.Crest.IsEquipped && moveset.DashSlash?.Steps[0].GameObject is GameObject spin && spin)
+            if (Current?._moveset.DashSlash?.Steps[0].GameObject is GameObject spin && spin)
                 current.Value = spin;
         });
         _fixedSprint = sprint;

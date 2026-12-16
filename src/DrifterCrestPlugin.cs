@@ -15,10 +15,23 @@ namespace DrifterCrest;
 [BepInDependency("org.silksong-modding.i18n", "1.1.1")]
 public partial class DrifterCrestPlugin : BaseUnityPlugin
 {
-    /// <summary>Internal crest name. Written to save files, so don't change it after release.</summary>
+    // Internal crest names. Written to save files, so don't change them after release.
+
+    /// <summary>The crest as it's found: plain, without the bind's blessing.</summary>
     internal const string CrestName = "Drifter";
 
+    /// <summary>
+    /// The crest once it has evolved: a crest of its own that replaces the plain one, like the
+    /// Hunter crest's upgrades.
+    /// </summary>
+    internal const string EvolvedName = "Drifter_v2";
+
     internal static CrestData Crest { get; private set; } = null!;
+
+    internal static CrestData Evolved { get; private set; } = null!;
+
+    /// <summary>Whether either version of the crest is equipped.</summary>
+    internal static bool IsEquipped => Crest.IsEquipped || Evolved.IsEquipped;
 
     internal static ManualLogSource Log { get; private set; } = null!;
 
@@ -28,30 +41,23 @@ public partial class DrifterCrestPlugin : BaseUnityPlugin
 
         Settings.Init(Config);
 
-        // Needleforge requires crests to be registered during Awake.
-        // Anything not set here falls back to the Hunter crest.
-        Crest = NeedleforgePlugin.AddCrest(
-            name: CrestName,
-            displayName: new LocalisedString($"Mods.{Id}", "CREST_NAME"),
-            description: new LocalisedString($"Mods.{Id}", "CREST_DESC"),
-            RealSprite: Art.LoadSprite("crest_line", 100),
-            Silhouette: Art.LoadSprite("crest_fill", 100),
-            CrestGlow: Art.LoadSprite("crest_glow", 100)
-        );
+        // Needleforge requires crests to be registered during Awake. The plain crest has to come
+        // first: it sets up what both versions share.
+        Crest = AddCrest(CrestName, "_simple", "CREST_DESC_PLAIN");
+        Evolved = AddCrest(EvolvedName, "", "CREST_DESC");
 
         // It's found in the Chapel of the Drifter.
         Crest.UnlockedAtStart = false;
+        // The Seamstress's memories evolve it: see CrestEvolution.
+        Evolved.UnlockedAtStart = false;
 
         // Needleforge hides crests from Eva otherwise. Her rewards need fixed numbers of slots, so
-        // having more of them never puts one out of reach.
+        // having more of them never puts one out of reach. Like the game's own upgrades, the
+        // evolved crest counts through the plain one.
         Crest.slotsCountForEvaQuest = true;
 
-        // Binding blesses the next silk skill, as well as healing as usual.
-        Crest.BindCompleteEvent += WindBlessing.Grant;
-
-        AddToolSlots();
-        DrifterHudFrame.Setup(Crest);
-        DrifterMoveset.Setup(Crest);
+        // Only the evolved crest's bind blesses the next silk skill, as well as healing as usual.
+        Evolved.BindCompleteEvent += WindBlessing.Grant;
 
         Chapel.Init();
         SeamstressTalk.Init();
@@ -62,21 +68,42 @@ public partial class DrifterCrestPlugin : BaseUnityPlugin
         Logger.LogInfo($"Plugin {Name} ({Id}) has loaded!");
     }
 
-    /// <summary>The positions match the crest's design, Assets/crest_line.png.</summary>
-    private static void AddToolSlots()
+    /// <param name="suffix">Of the names of its images in Assets/.</param>
+    /// <param name="description">Only the evolved crest's mentions binding.</param>
+    private CrestData AddCrest(string name, string suffix, string description)
+    {
+        CrestData crest = NeedleforgePlugin.AddCrest(
+            name: name,
+            displayName: new LocalisedString($"Mods.{Id}", "CREST_NAME"),
+            description: new LocalisedString($"Mods.{Id}", description),
+            RealSprite: Art.LoadSprite("crest_line" + suffix, 100),
+            Silhouette: Art.LoadSprite("crest_fill" + suffix, 100),
+            CrestGlow: Art.LoadSprite("crest_glow" + suffix, 100)
+        );
+        AddToolSlots(crest);
+        DrifterHudFrame.Setup(crest, suffix);
+        DrifterMoveset.Setup(crest);
+        return crest;
+    }
+
+    /// <summary>
+    /// The positions match the crest's design, Assets/crest_line.png. Both versions have the same
+    /// slots, as the evolved crest takes over the plain one's tools and unlocked slots.
+    /// </summary>
+    private static void AddToolSlots(CrestData crest)
     {
         // Saves refer to slots by their order, so after release only ever add new ones to the
         // end. Skills and red tools share their bindings, so each of those needs a different one.
-        Crest.AddSkillSlot(AttackToolBinding.Up, new Vector2(0f, 2.25f), isLocked: false);
-        Crest.AddBlueSlot(new Vector2(-1.7f, 1.1f), isLocked: false);
-        Crest.AddYellowSlot(new Vector2(1.7f, 1.1f), isLocked: false);
-        Crest.AddSkillSlot(AttackToolBinding.Neutral, new Vector2(0f, 0.2f), isLocked: false);
+        crest.AddSkillSlot(AttackToolBinding.Up, new Vector2(0f, 2.25f), isLocked: false);
+        crest.AddBlueSlot(new Vector2(-1.7f, 1.1f), isLocked: false);
+        crest.AddYellowSlot(new Vector2(1.7f, 1.1f), isLocked: false);
+        crest.AddSkillSlot(AttackToolBinding.Neutral, new Vector2(0f, 0.2f), isLocked: false);
 
         // Unlocked with memory lockets.
-        Crest.AddRedSlot(AttackToolBinding.Down, new Vector2(0f, -2.4f), isLocked: true);
-        Crest.AddBlueSlot(new Vector2(-1.7f, -1.2f), isLocked: true);
-        Crest.AddYellowSlot(new Vector2(1.7f, -1.2f), isLocked: true);
+        crest.AddRedSlot(AttackToolBinding.Down, new Vector2(0f, -2.4f), isLocked: true);
+        crest.AddBlueSlot(new Vector2(-1.7f, -1.2f), isLocked: true);
+        crest.AddYellowSlot(new Vector2(1.7f, -1.2f), isLocked: true);
 
-        Crest.ApplyAutoSlotNavigation(angleRange: 80f);
+        crest.ApplyAutoSlotNavigation(angleRange: 80f);
     }
 }

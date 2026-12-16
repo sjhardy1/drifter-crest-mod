@@ -110,7 +110,7 @@ internal static class PogoHeightPatch
     private static void Prefix(HeroController __instance, ref HeroSlashBounceConfig? bounceConfig)
     {
         HeroSlashBounceConfig? higher = PogoHeight.Take(__instance);
-        if (higher && DrifterCrestPlugin.Crest.IsEquipped)
+        if (higher && DrifterCrestPlugin.IsEquipped)
             bounceConfig = higher;
     }
 }

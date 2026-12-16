@@ -11,11 +11,12 @@ namespace DrifterCrest;
 /// The Seamstress has something to say about the Drifter crest, the first time Hornet talks to
 /// her after taking it. She promises to share her memories of a Drifter as Hornet grows
 /// stronger, and later gives her a memory locket for each of the crest's locked slots: after
-/// Widow, once the Citadel has woken, and after Lace in the Cradle.
+/// Widow, once the Citadel has woken, and after Lace in the Cradle. The second one evolves the
+/// crest, which happens there and then.
 /// </summary>
 internal static class SeamstressTalk
 {
-    private const string SceneName = "Bone_East_Umbrella";
+    internal const string SceneName = "Bone_East_Umbrella";
     private const string NpcName = "Seamstress";
     private const string FsmName = "Dialogue";
 
@@ -28,6 +29,8 @@ internal static class SeamstressTalk
     /// <summary>How her talks end, which the ones that give a locket are made from.</summary>
     private const string EndState = "Talk End 2";
     private const string LocketEndState = "Drifter Locket";
+    private const string EvolveState = "Drifter Evolve";
+    private const string EvolveEvent = "DRIFTER EVOLVE";
 
     /// <param name="id">Saved with the rest of the save file once heard, like the game's own.</param>
     private sealed class Talk(string id, string textKey, Func<PlayerData, bool> isDue, bool givesLocket)
@@ -57,7 +60,28 @@ internal static class SeamstressTalk
             save => Promise.IsHeard && save.defeatedLaceTower, givesLocket: true),
     ];
 
-    internal static void Init() => SceneManager.sceneLoaded += OnSceneLoaded;
+    internal static void Init()
+    {
+        SceneManager.sceneLoaded += OnSceneLoaded;
+        SceneManager.sceneUnloaded += OnSceneUnloaded;
+    }
+
+    /// <summary>Whether what she says next gives the locket that evolves the crest.</summary>
+    internal static bool WillEvolve
+    {
+        get
+        {
+            PlayerData save = PlayerData.instance;
+            return save.MetSeamstress && !CrestEvolution.IsEvolved
+                && Talks.FirstOrDefault(talk => !talk.IsHeard && talk.IsDue(save)) is { GivesLocket: true }
+                && LocketsGiven + 1 >= CrestEvolution.LocketsToEvolve;
+        }
+    }
+
+    /// <summary>The memory lockets that she's given in this save file.</summary>
+    internal static int LocketsGiven => SceneData.instance is { } scenes
+        ? Talks.Count(talk => talk.GivesLocket && scenes.PersistentBools.GetValueOrDefault(SceneName, talk.Id))
+        : 0;
 
     /// <summary>
     /// For when the crest is taken away again, to hear it all again. Takes back the lockets that
@@ -67,7 +91,7 @@ internal static class SeamstressTalk
     {
         if (SceneData.instance is not { } scenes)
             return;
-        int given = Talks.Count(talk => talk.GivesLocket && talk.IsHeard);
+        int given = LocketsGiven;
         foreach (Talk talk in Talks)
             scenes.PersistentBools.Remove(SceneName, talk.Id);
         if (given == 0)
@@ -99,6 +123,13 @@ internal static class SeamstressTalk
         }
     }
 
+    /// <summary>Eva's message isn't needed outside of here.</summary>
+    private static void OnSceneUnloaded(Scene scene)
+    {
+        if (scene.name == SceneName)
+            EvolveScreen.Release();
+    }
+
     private static void AddTalks(PlayMakerFSM fsm)
     {
         if (fsm.GetState(LocketEndState) != null)
@@ -110,6 +141,26 @@ internal static class SeamstressTalk
         // Ends the talk as usual, then hands over the locket.
         fsm.CopyState(EndState, LocketEndState);
         fsm.AddMethod(LocketEndState, _ => GiveLocket());
+
+        // Or, if it evolves the crest, the same as Eva: the talk closes but Hornet doesn't get
+        // control back yet, and the crest evolves before the talk ends as usual.
+        FsmState evolve = fsm.AddState(EvolveState);
+        evolve.AddAction(new EndDialogue
+        {
+            ReturnControl = false,
+            ReturnHUD = false,
+            Target = new FsmOwnerDefault(),
+            UseChildren = false,
+        });
+        evolve.AddMethod(_ => GiveLocket());
+        evolve.AddAction(new EvolveSequence());
+        evolve.AddTransition("FINISHED", EndState);
+        fsm.InsertMethod(LocketEndState, 0, action =>
+        {
+            if (CrestEvolution.IsDue)
+                action.Fsm.Event(FsmEvent.GetFsmEvent(EvolveEvent));
+        });
+        fsm.AddTransition(LocketEndState, EvolveEvent, EvolveState);
 
         foreach (Talk talk in Talks)
         {

@@ -186,8 +186,9 @@ CREST_W, CREST_H = 6, 7  # units, at 100 px per unit
 RING = (0.0, 0.2, 0.78)  # the middle slot's ring: x, y, radius
 
 
-def wings():
-    """The crest's shapes and the grey lines down their middles."""
+def wings(simple=False):
+    """The crest's shapes and the grey lines down their middles. The simple one, before it's
+    evolved, has fewer feathers and no crescents."""
     shapes, veins = [], []
     for side in (1, -1):
         def mirrored(line):
@@ -202,13 +203,16 @@ def wings():
             ((0.65, -0.55), (2.3, -1.15), (2.6, -0.25), 0.46),
             ((0.45, -0.85), (1.6, -1.75), (1.95, -1.05), 0.40),
         ]
+        if simple:
+            feathers = feathers[::2]
         for base, ctrl, tip, w in feathers:
             line = mirrored(curve(lambda t: quad(base, ctrl, tip, t)))
             shapes.append(blade(line, w, belly=0.3))
             veins.append(line[8:-14])
         # Crescents of wind rising above the ring, with room for a slot between them.
-        wisp = mirrored(curve(lambda t: cubic((0.3, 1.0), (1.05, 1.6), (1.05, 2.5), (0.5, 3.05), t)))
-        shapes.append(ribbon(wisp, 0.24))
+        if not simple:
+            wisp = mirrored(curve(lambda t: cubic((0.3, 1.0), (1.05, 1.6), (1.05, 2.5), (0.5, 3.05), t)))
+            shapes.append(ribbon(wisp, 0.24))
         # Trailing wisps that cross just below the ring and spread wide, with room for a slot
         # between them below the crossing.
         tail = mirrored(curve(lambda t: cubic((0.55, -0.6), (0.25, -1.0), (-0.7, -1.7), (-1.0, -3.15), t)))
@@ -217,8 +221,9 @@ def wings():
     return shapes, veins
 
 
-def crest():
-    shapes, veins = wings()
+def crest(simple=False):
+    shapes, veins = wings(simple)
+    suffix = "_simple" if simple else ""
     c = Canvas(CREST_W, CREST_H, 100)
     k = c.ppu / 100  # supersampled pixels per pixel
     cx, cy, r = RING
@@ -239,14 +244,16 @@ def crest():
     line = coloured(scale(c.down(grey), 0.55), (255, 255, 255))
     line.alpha_composite(coloured(c.down(outline), (255, 255, 255)))
     assets = ROOT / "Assets"
-    line.save(assets / "crest_line.png")
+    line.save(assets / f"crest_line{suffix}.png")
 
     # The silhouette, for crests not yet found, and the glow, the silhouette blurred with the
     # silhouette itself on top. Both the same size as the Forgemaster Crest's.
-    coloured(c.down(body, (252, 294)), (255, 255, 255)).save(assets / "crest_fill.png")
+    coloured(c.down(body, (252, 294)), (255, 255, 255)).save(assets / f"crest_fill{suffix}.png")
     sil = c.down(body, (243, 275))
     glow = sil.filter(ImageFilter.GaussianBlur(8)).point(lambda v: min(255, v * 2))
-    coloured(Image.composite(sil, glow, sil), (255, 255, 255)).save(assets / "crest_glow.png")
+    coloured(Image.composite(sil, glow, sil), (255, 255, 255)).save(assets / f"crest_glow{suffix}.png")
+    if simple:
+        return
 
     # Thunderstore wants a 256 x 256 icon.
     icon = Image.new("RGBA", (256, 256), (28, 30, 42, 255))
@@ -306,17 +313,25 @@ def disc(c):
     return out
 
 
-def gust(c):
+def gust(c, simple=False, reach=1.0):
     """Silver wind curling round the disc and streaming off to the right: the top stream ends in
-    a curl, the middle one in a long point and the bottom one in a hook."""
+    a curl, the middle one in a long point and the bottom one in a hook. The simple one, before
+    the crest is evolved, has only the middle stream and the top one, without its curl. With a
+    reach below 1, the streams end sooner past the disc; the curls keep their shape."""
     outline = 3.2 * c.ppu / SS / 96
     out = Image.new("RGBA", c.size, (0, 0, 0, 0))
+
+    def X(x):
+        return x if x <= 1 else 1 + (x - 1) * reach
+
+    def P(x, y):
+        return (X(x), y)
 
     def taper(width, grow_to, fall):
         return lambda t: width * math.sin(math.pi * min(t * grow_to, 0.5)) ** 0.8 * (1 - fall * t)
 
     # Little wisps on the left, at the back.
-    for y0, a in [(0.35, 1), (-0.25, -1)]:
+    for y0, a in ([] if simple else [(0.35, 1), (-0.25, -1)]):
         w = curve(lambda t: cubic((-0.7, y0), (-1.1, y0 + 0.25 * a), (-1.3, y0 - 0.1 * a), (-1.55, y0 + 0.15 * a), t))
         out.alpha_composite(silver(c.fill(ribbon(w, 0.15)), outline))
 
@@ -324,29 +339,32 @@ def gust(c):
     lower = spiral(-0.05, -0.05, 0.95, 0.95, 140, 285, 40)
     a = math.radians(285)
     p0 = lower[-1]
-    lower += curve(lambda t: cubic(p0, (p0[0] - math.sin(a) * 0.7, p0[1] + math.cos(a) * 0.7),
-                                   (2.0, -0.45), (2.7, -0.75), t), 40)[1:]
-    lower += spiral(2.72, -1.05, 0.3, 0.08, 90, -200, 40)[1:]
-    out.alpha_composite(silver(c.fill(ribbon(lower, taper(0.22, 3, 0.55))), outline))
+    lower += curve(lambda t: cubic(p0, (p0[0] - math.sin(a) * 0.7 * reach, p0[1] + math.cos(a) * 0.7),
+                                   P(2.0, -0.45), P(2.7, -0.75), t), 40)[1:]
+    lower += spiral(X(2.72), -1.05, 0.3, 0.08, 90, -200, 40)[1:]
+    if not simple:
+        out.alpha_composite(silver(c.fill(ribbon(lower, taper(0.22, 3, 0.55))), outline))
 
     # The middle stream, ending in a long point, with a shine along it.
-    mid = curve(lambda t: cubic((0.3, 0.1), (1.6, 0.45), (2.8, -0.25), (4.25, 0.05), t))
+    mid = curve(lambda t: cubic((0.3, 0.1), P(1.6, 0.45), P(2.8, -0.25), P(4.25, 0.05), t))
     width = lambda t: 0.30 * math.sin(math.pi * min(t * 4, 0.5)) ** 0.6 * (1 - t) ** 0.7
     out.alpha_composite(silver(c.fill(ribbon(mid, width)), outline))
-    out.alpha_composite(coloured(scale(c.stroke(mid[8:-20], 0.025), 0.75), SILVER_LIGHT))
+    if not simple:
+        out.alpha_composite(coloured(scale(c.stroke(mid[8:-20], 0.025), 0.75), SILVER_LIGHT))
 
     # The top stream: over the disc from its left side, then out to the right into a curl.
     upper = spiral(-0.1, 0.05, 0.95, 0.95, 205, 75, 40)
     a = math.radians(75)
     p0 = upper[-1]
-    upper += curve(lambda t: cubic(p0, (p0[0] + math.sin(a) * 0.8, p0[1] - math.cos(a) * 0.8),
-                                   (2.6, 0.3), (3.5, 0.62), t), 40)[1:]
-    upper += spiral(3.55, 0.99, 0.37, 0.1, -95, 200, 40)[1:]
+    upper += curve(lambda t: cubic(p0, P(p0[0] + math.sin(a) * 0.8, p0[1] - math.cos(a) * 0.8),
+                                   P(2.6, 0.3), P(3.5, 0.62), t), 40)[1:]
+    if not simple:
+        upper += spiral(X(3.55), 0.99, 0.37, 0.1, -95, 200, 40)[1:]
     out.alpha_composite(silver(c.fill(ribbon(upper, taper(0.26, 3, 0.6))), outline))
     return out
 
 
-def hud_frame(disc_size, wind_size):
+def hud_frame(disc_size, wind_size, simple=False):
     """One frame: the disc and the wind round it, each scaled (0 for none)."""
     def canvas(size):
         # The same pixels, with bigger or smaller units.
@@ -355,27 +373,34 @@ def hud_frame(disc_size, wind_size):
 
     frame = Image.new("RGBA", (FRAME_W * SS, FRAME_H * SS), (0, 0, 0, 0))
     if wind_size:
-        frame.alpha_composite(gust(canvas(wind_size)))
+        frame.alpha_composite(gust(canvas(wind_size), simple))
     frame.alpha_composite(disc(canvas(disc_size)))
     return frame.resize((FRAME_W, FRAME_H), Image.LANCZOS)
 
 
-def hud():
+# The save files' icon: pixels per unit, where the disc's middle is, and how far the streams reach.
+PROFILE_PPU, PROFILE_DISC, PROFILE_REACH = 46, (92, 86.5), 0.33
+
+
+def hud(simple=False):
     # The disc appears, then the wind grows out of it, a little too far, and settles.
     steps = [(0.12, 0), (0.5, 0), (1, 0.55), (1, 0.8), (1, 1.03), (1, 1)]
     strip = Image.new("RGBA", (FRAME_W, FRAME_H * len(steps)), (0, 0, 0, 0))
     for i, (d, w) in enumerate(steps):
-        strip.alpha_composite(hud_frame(d, w), (0, i * FRAME_H))
-    strip.save(ROOT / "Assets" / "hud_frame.png")
+        strip.alpha_composite(hud_frame(d, w, simple), (0, i * FRAME_H))
+    suffix = "_simple" if simple else ""
+    strip.save(ROOT / "Assets" / f"hud_frame{suffix}.png")
 
-    # The save files' icon: the whole frame, small.
-    ppu, size, origin = 36, (226, 173), (66, 86.5)
+    # The save files' icon: the whole frame, small, with the streams cut short to fit in about
+    # the same space as the game's own icons.
+    ppu, size, origin = PROFILE_PPU, (226, 173), PROFILE_DISC
     c = Canvas(size[0] / ppu, size[1] / ppu, ppu, origin=origin)
-    icon = gust(c)
+    icon = gust(c, simple, reach=PROFILE_REACH)
     icon.alpha_composite(disc(c))
-    c.down(icon).save(ROOT / "Assets" / "hud_profile.png")
+    c.down(icon).save(ROOT / "Assets" / f"hud_profile{suffix}.png")
 
 
 if __name__ == "__main__":
-    crest()
-    hud()
+    for simple in (False, True):
+        crest(simple)
+        hud(simple)

@@ -99,21 +99,32 @@ internal static class Chapel
 
         if (info.IsFirstLevelForPlayer)
             CrestReset.RunIfRequested();
+        CrestEvolution.CatchUp();
 
-        if (Find(info.SceneName) is not { } room)
-            return true;
-
-        if (!_hasPrepared && ChapelShrine.IsNeeded && !ChapelShrine.IsLoaded)
+        Room? room = Find(info.SceneName);
+        if (!_hasPrepared && Preparation(info.SceneName, room, info.IsFirstLevelForPlayer) is { } preparation)
         {
             // The door has faded the screen to black by now, so the wait isn't visible.
             if (!_isPreparing)
-                gm.StartCoroutine(PrepareFirst(ChapelShrine.Load(), gm, info));
+                gm.StartCoroutine(PrepareFirst(preparation, gm, info));
             return false;
         }
-
         _hasPrepared = false;
-        info.SceneResourceLocation = FindScene(room.Template);
+
+        if (room != null)
+            info.SceneResourceLocation = FindScene(room.Template);
         return true;
+    }
+
+    /// <summary>What has to be loaded from other rooms before going into this one, if anything.</summary>
+    private static IEnumerator? Preparation(string sceneName, Room? room, bool firstLevel)
+    {
+        if (room != null && ChapelShrine.IsNeeded && !ChapelShrine.IsLoaded)
+            return ChapelShrine.Load();
+        // Loading a save file straight into her room, the crest evolving loads it then instead.
+        if (sceneName == SeamstressTalk.SceneName && !firstLevel && SeamstressTalk.WillEvolve && !EvolveScreen.IsLoaded)
+            return EvolveScreen.Load();
+        return null;
     }
 
     private static IEnumerator PrepareFirst(IEnumerator preparation, GameManager gm, GameManager.SceneLoadInfo info)

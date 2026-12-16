@@ -33,7 +33,7 @@ internal sealed class AirSpeed : MonoBehaviour
     private void FixedUpdate()
     {
         Unboost();
-        if (!DrifterCrestPlugin.Crest.IsEquipped || !_hc.rb2d)
+        if (!DrifterCrestPlugin.IsEquipped || !_hc.rb2d)
             return;
         float factor = Applies() ? Settings.AirSpeed.Value : 1f;
         if (BlessedSkills.Charging)

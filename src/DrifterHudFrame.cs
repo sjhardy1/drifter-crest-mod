@@ -8,12 +8,10 @@ namespace DrifterCrest;
 
 /// <summary>
 /// The silver around the silk orb in the top left of the screen: wind curling round it and
-/// streaming off to the right. Drawn by tools/generate_crest_art.py.
+/// streaming off to the right, plainer for the plain crest. Drawn by tools/generate_crest_art.py.
 /// </summary>
 internal static class DrifterHudFrame
 {
-    private const string AnimPrefix = "HUD Frame Drifter";
-
     /// <summary>The frame of the Hunter crest, which every HUD has.</summary>
     private const string VanillaAnim = "HUD Frame Idle";
 
@@ -27,10 +25,11 @@ internal static class DrifterHudFrame
     /// <summary>Where the game has the middle of the disc.</summary>
     private static readonly Vector2 Position = new(-0.84f, 0.18f);
 
-    internal static void Setup(CrestData crest)
+    /// <param name="suffix">Of the images' names, Assets/hud_frame{suffix}.png and hud_profile{suffix}.png.</param>
+    internal static void Setup(CrestData crest, string suffix)
     {
         // Shown in the corner of save files.
-        Sprite icon = Art.LoadSprite("hud_profile", 100);
+        Sprite icon = Art.LoadSprite("hud_profile" + suffix, 100);
         crest.HudFrame.ProfileIcon = icon;
         crest.HudFrame.SteelProfileIcon = icon;
 
@@ -41,27 +40,28 @@ internal static class DrifterHudFrame
                 return;
             try
             {
-                Create(crest.HudFrame);
+                Create(crest.HudFrame, "HUD Frame " + crest.name, "hud_frame" + suffix);
             }
             catch (Exception e)
             {
-                DrifterCrestPlugin.Log.LogError($"Couldn't create the HUD frame: {e}");
+                DrifterCrestPlugin.Log.LogError($"Couldn't create the {crest.name} HUD frame: {e}");
             }
         };
     }
 
-    private static void Create(HudFrameData hud)
+    /// <param name="prefix">Of the animations' names, which have to be different for each crest.</param>
+    private static void Create(HudFrameData hud, string prefix, string image)
     {
         tk2dSpriteAnimation library =
             hud.Root!.GetComponentInParent<BindOrbHudFrame>(includeInactive: true).animator.Library;
         tk2dSpriteAnimationFrame vanilla = library.GetClipByName(VanillaAnim).frames[0];
         tk2dSpriteCollectionData sprites =
-            CreateSprites(vanilla.spriteCollection.spriteDefinitions[vanilla.spriteId].material);
+            CreateSprites(vanilla.spriteCollection.spriteDefinitions[vanilla.spriteId].material, prefix, image);
 
-        tk2dSpriteAnimationClip appearFromNone = CreateClip(sprites, " Appear", 0, 1, 2, 3, 4, 5);
-        tk2dSpriteAnimationClip appear = CreateClip(sprites, "", 2, 3, 4, 5);
-        tk2dSpriteAnimationClip idle = CreateClip(sprites, " Idle", 5);
-        tk2dSpriteAnimationClip disappear = CreateClip(sprites, " End", 4, 3, 2);
+        tk2dSpriteAnimationClip appearFromNone = CreateClip(sprites, prefix + " Appear", 0, 1, 2, 3, 4, 5);
+        tk2dSpriteAnimationClip appear = CreateClip(sprites, prefix, 2, 3, 4, 5);
+        tk2dSpriteAnimationClip idle = CreateClip(sprites, prefix + " Idle", 5);
+        tk2dSpriteAnimationClip disappear = CreateClip(sprites, prefix + " End", 4, 3, 2);
 
         // Needleforge only does this for HUDs that have finished waking up, which this one hasn't.
         library.clips = [.. library.clips, appearFromNone, appear, idle, disappear];
@@ -77,7 +77,7 @@ internal static class DrifterHudFrame
     private static tk2dSpriteAnimationClip CreateClip(
         tk2dSpriteCollectionData sprites, string name, params int[] frames) => new()
     {
-        name = AnimPrefix + name,
+        name = name,
         fps = 15f,
         wrapMode = tk2dSpriteAnimationClip.WrapMode.Once,
         frames =
@@ -87,12 +87,12 @@ internal static class DrifterHudFrame
     };
 
     /// <param name="vanilla">For the shader, which can also tint it blue for lifeblood.</param>
-    private static tk2dSpriteCollectionData CreateSprites(Material vanilla)
+    private static tk2dSpriteCollectionData CreateSprites(Material vanilla, string prefix, string image)
     {
-        Texture2D texture = Art.LoadTexture("hud_frame");
-        Material material = new(vanilla) { name = "Drifter HUD", mainTexture = texture };
+        Texture2D texture = Art.LoadTexture(image);
+        Material material = new(vanilla) { name = prefix, mainTexture = texture };
 
-        GameObject go = new("Drifter HUD Cln");
+        GameObject go = new(prefix + " Cln");
         Object.DontDestroyOnLoad(go);
         tk2dSpriteCollectionData sprites = go.AddComponent<tk2dSpriteCollectionData>();
         sprites.spriteCollectionName = go.name;
@@ -115,7 +115,7 @@ internal static class DrifterHudFrame
             Vector3[] bounds = [new(left + width / 2f, top - height / 2f), new(width, height)];
             return new tk2dSpriteDefinition
             {
-                name = $"{AnimPrefix} {frame}",
+                name = $"{prefix} {frame}",
                 material = material,
                 materialId = 0,
                 texelSize = Vector2.one / PixelsPerUnit,

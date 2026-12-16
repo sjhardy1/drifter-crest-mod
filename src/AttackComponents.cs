@@ -35,7 +35,7 @@ internal sealed class AttackWind : MonoBehaviour
 
     private void Blow()
     {
-        if (!DrifterCrestPlugin.Crest.IsEquipped)
+        if (!DrifterCrestPlugin.IsEquipped)
             return;
         WindSounds.Play(Settings.AttackSound, _volume, pitch: 1.2f, pitchVariance: 0.1f);
     }
@@ -83,7 +83,7 @@ internal sealed class WindPogo : MonoBehaviour
 
     private void BounceOff(GameObject what)
     {
-        if (_hitInAir || !DrifterCrestPlugin.Crest.IsEquipped || !_attack.IsDamagerActive)
+        if (_hitInAir || !DrifterCrestPlugin.IsEquipped || !_attack.IsDamagerActive)
             return;
         if (!InAir() || !_hc.CanCustomRecoil())
             return;
@@ -224,7 +224,7 @@ internal sealed class AttackSpin : MonoBehaviour
 
     private void Begin()
     {
-        if (!DrifterCrestPlugin.Crest.IsEquipped)
+        if (!DrifterCrestPlugin.IsEquipped)
             return;
         _timer = 0f;
         _done = 0;

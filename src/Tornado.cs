@@ -90,7 +90,7 @@ internal sealed class Tornado : MonoBehaviour
 
     private void Begin()
     {
-        if (!DrifterCrestPlugin.Crest.IsEquipped)
+        if (!DrifterCrestPlugin.IsEquipped)
             return;
         // Starts where the attack would be, then stays there instead of following Hornet.
         transform.localPosition = _localPosition;

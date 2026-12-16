@@ -110,7 +110,7 @@ internal sealed class BlessedSkills : MonoBehaviour
     {
         get
         {
-            if (Time.time - _startedAt > LongestCast || !DrifterCrestPlugin.Crest.IsEquipped)
+            if (Time.time - _startedAt > LongestCast || !DrifterCrestPlugin.IsEquipped)
                 return true;
             if (Time.time - _startedAt < 0.15f || !_hc.silkSpecialFSM)
                 return false;

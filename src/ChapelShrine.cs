@@ -136,7 +136,7 @@ internal static class ChapelShrine
     {
         ToolCrest crest = DrifterCrestPlugin.Crest.ToolCrest!;
         crest.itemNamePrefix = new LocalisedString("Tools", "UI_MSG_TITLE_CREST");
-        crest.getPromptDesc = new LocalisedString($"Mods.{DrifterCrestPlugin.Id}", "CREST_DESC");
+        crest.getPromptDesc = new LocalisedString($"Mods.{DrifterCrestPlugin.Id}", "CREST_DESC_PLAIN");
         crest.equipText = new LocalisedString("Tools", "UI_MSG_EQUIP_CREST");
 
         // What it says about the Reaper when playing the Needolin.

@@ -17,14 +17,15 @@ namespace DrifterCrest;
 /// </remarks>
 internal sealed class DownGust : FsmStateAction
 {
-    internal const string EventName = "DRIFTER DOWNSLASH";
-
     private enum Phase { Gust, Charge, Gale }
 
     private const string Landed = "ATTACK LANDED", Tinked = "BOUNCE TINKED";
 
     /// <summary>How long a blast keeps pushing Hornet up.</summary>
     private const float PushTime = 0.12f;
+
+    /// <summary>The attacks of the version of the crest that these states are for.</summary>
+    private readonly DrifterMoveset _set;
 
     private HeroController _hc = null!;
     private Phase _phase;
@@ -40,7 +41,11 @@ internal sealed class DownGust : FsmStateAction
     /// <summary>Set while this action sends a held bounce on, so that it doesn't hold it again.</summary>
     private bool _sendingBounce;
 
-    public DownGust() => HandlesOnEvent = true;
+    private DownGust(DrifterMoveset set)
+    {
+        _set = set;
+        HandlesOnEvent = true;
+    }
 
     /// <summary>Whether the last blast was the charged one.</summary>
     internal static bool LastWasGale { get; private set; }
@@ -49,10 +54,10 @@ internal sealed class DownGust : FsmStateAction
     private static bool AttackHeld => InputHandler.Instance.inputActions.Attack.IsPressed;
 
     /// <summary>Adds the down attack's states to the FSM. See <c>HeroConfigNeedleforge.FsmEdit</c>.</summary>
-    internal static void Edit(PlayMakerFSM fsm, FsmState start, out FsmState[] endStates)
+    internal static void Edit(DrifterMoveset set, PlayMakerFSM fsm, FsmState start, out FsmState[] endStates)
     {
-        start.AddAction(new DownGust());
-        FsmState bounce = fsm.AddState("Drifter Down Bounce");
+        start.AddAction(new DownGust(set));
+        FsmState bounce = fsm.AddState(set.Crest.name + " Down Bounce");
         bounce.AddAction(new DownGustBounce());
 
         // The same reactions as Shaman's down attack.
@@ -83,7 +88,7 @@ internal sealed class DownGust : FsmStateAction
         _sendingBounce = false;
         HandlesOnEvent = true;
         PlayPose(DrifterAnimations.DownGust);
-        Blast(DrifterMoveset.Gust, Settings.GustWidth.Value, Settings.GustHeight.Value, big: false);
+        Blast(_set.Gust, Settings.GustWidth.Value, Settings.GustHeight.Value, big: false);
         _push = GustLift.Begin(_hc, Settings.GustPush.Value);
     }
 
@@ -162,8 +167,8 @@ internal sealed class DownGust : FsmStateAction
         if (_chargeSound)
             _chargeSound!.Stop();
         _chargeSound = null;
-        DrifterMoveset.Gust.EndAttack();
-        DrifterMoveset.Gale.EndAttack();
+        _set.Gust.EndAttack();
+        _set.Gale.EndAttack();
     }
 
     private new void Finish() => Fsm.Event(FsmEvent.Finished);
@@ -176,7 +181,7 @@ internal sealed class DownGust : FsmStateAction
         _timer = 0f;
         _hc.AffectedByGravity(false);
         _hc.rb2d.linearVelocity = Vector2.zero;
-        DrifterMoveset.Gust.EndAttack();
+        _set.Gust.EndAttack();
         PlayPose(DrifterAnimations.Charge);
         _chargeSound = WindSounds.Play(Settings.ChargeSound, 1f, pitchVariance: 0f);
     }
@@ -188,7 +193,7 @@ internal sealed class DownGust : FsmStateAction
         if (_chargeSound)
             _chargeSound!.Stop();
         PlayPose(DrifterAnimations.GaleDown);
-        Blast(DrifterMoveset.Gale, Settings.GaleWidth.Value, Settings.GaleHeight.Value, big: true);
+        Blast(_set.Gale, Settings.GaleWidth.Value, Settings.GaleHeight.Value, big: true);
         _push = GustLift.Begin(_hc, Settings.GalePush.Value);
         GlobalSettings.Camera.MainCameraShakeManager.DoShake(GlobalSettings.Camera.AverageShakeQuick, _hc, doFreeze: false);
     }

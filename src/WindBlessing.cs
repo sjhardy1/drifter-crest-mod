@@ -5,7 +5,8 @@ using UnityEngine;
 namespace DrifterCrest;
 
 /// <summary>
-/// After binding, the next silk skill within a few seconds costs no silk and has a bigger hitbox.
+/// After binding with the evolved crest (see <see cref="CrestEvolution"/>), the next silk skill
+/// within a few seconds costs no silk and has a bigger hitbox.
 /// </summary>
 /// <remarks>
 /// Every silk skill reads its cost from <see cref="PlayerData.SilkSkillCost"/>, so that's what
@@ -41,9 +42,9 @@ internal sealed class WindBlessing : MonoBehaviour
 
     /// <summary>Whether a silk skill is free right now.</summary>
     internal static bool Active =>
-        _instance && Time.time < _instance!._blessedUntil && DrifterCrestPlugin.Crest.IsEquipped;
+        _instance && Time.time < _instance!._blessedUntil && DrifterCrestPlugin.IsEquipped;
 
-    /// <summary>Starts the blessing. For <c>BindCompleteEvent</c>.</summary>
+    /// <summary>Starts the blessing. For the evolved crest's <c>BindCompleteEvent</c>.</summary>
     internal static void Grant()
     {
         if (!_instance || Settings.BlessingTime.Value <= 0f)

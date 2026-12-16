@@ -69,6 +69,9 @@ internal static class Settings
     internal static ConfigEntry<string> StrikeSound = null!;
     internal static ConfigEntry<string> DashSound = null!;
     internal static ConfigEntry<string> BlessingSound = null!;
+    internal static ConfigEntry<string> EvolveSound = null!;
+    internal static ConfigEntry<string> EvolveFlashSound = null!;
+    internal static ConfigEntry<string> EvolveEndSound = null!;
     internal static ConfigEntry<float> WindVolume = null!;
 
     internal static void Init(ConfigFile file)
@@ -159,12 +162,25 @@ internal static class Settings
         StrikeImpactSound = Sound("NeedleStrikeImpact", "hornet_reaper_needle_art", "the burst under the needle strike's spin");
         DashSound = Sound("DashSpin", "hornet_forward_spin_single", "each spin of the dash attack");
         BlessingSound = Sound("FreeSkill", "wind_whistle", "binding and using the free silk skill");
+        EvolveSound = Sound("Evolve", "ui_eva_hunter_upgrade_shrine_white_build",
+            "Hornet powering up as the crest evolves (Eva's, which lasts until the screen is black)");
+        EvolveFlashSound = Sound("EvolveFlash", "", "the flash as the crest evolves");
+        EvolveEndSound = Sound("EvolveEnd", "hornet_misc_foley_move_2", "Hornet standing up with the evolved crest");
 
         // These used to be the umbrella opening, which doesn't sound much like wind. Settings
         // still at that old default move to the new one.
         foreach (ConfigEntry<string> entry in new[] { PogoSound, GustSound, BlessingSound })
         {
             if (entry.Value == "hornet_umbrella_open")
+                entry.Value = (string)entry.DefaultValue;
+        }
+        // The crest evolving used wind sounds before Eva's could be loaded.
+        foreach ((ConfigEntry<string> entry, string old) in new[]
+        {
+            (EvolveSound, "hornet_superjump_pt_3_charge_ready"), (EvolveFlashSound, "wind_boom"), (EvolveEndSound, "wind_whistle"),
+        })
+        {
+            if (entry.Value == old)
                 entry.Value = (string)entry.DefaultValue;
         }
         // The needle strike's first heavier sound was too quiet to hear.

@@ -28,7 +28,7 @@ off an enemy sends a faint updraft rising across the whole screen, over everythi
 - **Bouncing:** the side attack, Needle Strike and dash attack bounce Hornet off anything a down
   attack can: enemies, and objects such as spikes and bounce objects. The down attack bounces off
   all of these too.
-- **Bind:** for 5 seconds afterwards, the next silk skill costs no silk and is 25% bigger, both
+- **Bind:** once the crest has evolved (see below), for 5 seconds afterwards, the next silk skill costs no silk and is 25% bigger, both
   the way it looks and what it hits, and it comes with wind. Meanwhile the silk skills in the HUD
   show as usable, with wind circling them.
   - Silk Spear becomes a long gust of wind, blowing out as far as the spear would go.
@@ -60,8 +60,9 @@ manager. Changes take effect the next time a save is loaded.
 - **Bind:** how long the free silk skill lasts, and how much bigger its hitbox is (and how much
   farther a free Sharpdart goes).
 - **Movement:** how much faster Hornet moves in the air.
-- **Sounds:** which of the game's sounds each attack plays, by name, and their volume. The
-  charged blast and the needle strike play a second, heavier sound under their own. The mod has
+- **Sounds:** which of the game's sounds each attack and the crest evolving play, by name, and
+  their volume. The charged blast and the needle strike play a second, heavier sound under their
+  own. The mod has
   three sounds of its own, wind_whistle, wind_gust and wind_boom. A volume above 1 makes them
   louder than the game's own sounds.
 
@@ -80,13 +81,23 @@ they've met, and promises to share her memories of a Drifter as Hornet grows str
 a memory locket for the crest's locked slots each time Hornet comes back after one of these:
 defeating Widow, waking the Citadel, and defeating Lace in the Cradle.
 
+The crest is found plain, with a simpler design and HUD frame, and binding with it only heals.
+Once the Seamstress has given the second of her lockets, it evolves there and then, the way Eva
+upgrades the Hunter crest, with her sounds and her message of the crest changing: Hornet powers
+up in a gale, the screen flashes white, and she comes back wearing the evolved crest, with its
+full design, which then binds to bless the next silk skill. Eva's room is loaded in the
+background on the way into the Seamstress's for these, when the crest is about to evolve. Like the Hunter crest's upgrades, the evolved crest is a crest of its own that takes the
+plain one's place, keeping its tools and unlocked slots. If the game is closed before it
+evolves, it evolves the next time the save file is loaded.
+
 Rest at a bench before removing the mod if the crest was the last thing you got. The game would
 otherwise put Hornet back where it begins, since it doesn't know that respawn point.
 
 If your save file already has the crest from an earlier version and you'd like to find it
 properly, turn on `LockCrestOnNextLoad` in the mod's config file. It locks the crest again the
-next time a save file is loaded, reopens the chapel, gives back the lockets that were used on it,
-lets the Seamstress talk about it again (taking back the lockets she gave), and turns itself off.
+next time a save file is loaded, plain again if it had evolved, reopens the chapel, gives back
+the lockets that were used on it, lets the Seamstress talk about it again (taking back the
+lockets she gave), and turns itself off.
 
 ## Building
 
