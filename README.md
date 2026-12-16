@@ -3,9 +3,7 @@
 A Hollow Knight: Silksong mod that adds a new crest, the Drifter Crest.
 Requires version 1.1 or newer of the game.
 
-A crest themed around wind, found in the Far Fields. The needle attacks come with a variety of windy visual and sound effects. It's drawn with the clouds of air of the Far Fields' updrafts: rushing down the
-blasts of air, spinning round the spins and the tornado, and rising in the updrafts. Pogo-ing
-off an enemy sends a faint updraft rising across the whole screen, over everything else.
+> Ride the wind and strike with gusts of air. Bind to enhance your Silk abilities.
 
 ## Moveset
 
