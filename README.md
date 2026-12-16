@@ -10,11 +10,30 @@ off an enemy sends a faint updraft rising across the whole screen, over everythi
 ## Moveset
 
 - **Side attack:** a long, thin thrust.
+
+  ![Side attack](https://raw.githubusercontent.com/sjhardy1/drifter-crest-mod/main/media/sideslash-drifter.gif)
+
 - **Down attack:** a blast of wind straight down. Holding the attack button prevents Hornet from pogo-ing and charges up a super-strong blast of wind.
+
+  ![Down attack](https://raw.githubusercontent.com/sjhardy1/drifter-crest-mod/main/media/downslash-drifter.gif)
+  ![Charged down attack](https://raw.githubusercontent.com/sjhardy1/drifter-crest-mod/main/media/downslash-charged-drifter.gif)
+
 - **Up attack:** a tornado that damages enemies over three ticks.
+
+  ![Up attack](https://raw.githubusercontent.com/sjhardy1/drifter-crest-mod/main/media/upslash-drifter.gif)
+
 - **Needle Strike:** one large spin all around Hornet.
+
+  ![Needle Strike](https://raw.githubusercontent.com/sjhardy1/drifter-crest-mod/main/media/needlestrike-drifter.gif)
+
 - **Dash attack:** Hornet leaps forward and performs a spinning attack.
+
+  ![Dash attack](https://raw.githubusercontent.com/sjhardy1/drifter-crest-mod/main/media/dashattack-drifter.gif)
+
 - **Updraft:** Whenever Hornet's side attack, dash attack, or needle strike make contact with a target, a gentle breeze will lift her up, triggering a pogo that launches her extra high.
+
+  ![Updraft](https://raw.githubusercontent.com/sjhardy1/drifter-crest-mod/main/media/updraft-drifter.gif)
+
 - **Bind:** once the crest has evolved (see below), for 5 seconds after binding, the next silk skill costs no silk and is 50% larger.
 - **Passive:** Hornet travels 20% faster while not on the ground.
 - **Tools:** 1 blue and 1 yellow slot, and 2 silk skill slots.
