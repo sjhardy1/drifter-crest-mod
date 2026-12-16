@@ -360,6 +360,12 @@ internal sealed class WindColumn : MonoBehaviour
     private int _rings;
     private bool _wisps;
 
+    /// <summary>How long it reaches, for one that grows as it goes, such as a gust following something.</summary>
+    internal float Length
+    {
+        set => _length = value;
+    }
+
     /// <summary>
     /// How much of the texture's length a unit of the column covers: more than the game's
     /// updrafts, which are much longer, so that even a short blast shows a few clouds.

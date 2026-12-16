@@ -141,8 +141,8 @@ internal static class Settings
 
         BlessingTime = Number(Bind, "FreeSkillTime", 5f, 0f, 60f,
             "Seconds after binding during which a silk skill costs no silk.");
-        BlessingHitbox = Number(Bind, "FreeSkillHitbox", 1.25f, 1f, 3f,
-            "How much bigger the free silk skill's hitbox is. 1.25 is 25% bigger.");
+        BlessingHitbox = Number(Bind, "FreeSkillHitbox", 1.5f, 1f, 3f,
+            "How much bigger the free silk skill's hitbox is, and how much farther a free Sharpdart goes. 1.5 is 50% more.");
 
         AirSpeed = Number(Movement, "AirSpeed", 1.2f, 1f, 2f,
             "Hornet moves this many times faster in the air. 1.2 is 20% faster.");

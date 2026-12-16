@@ -29,8 +29,16 @@ off an enemy sends a faint updraft rising across the whole screen, over everythi
   attack can: enemies, and objects such as spikes and bounce objects. The down attack bounces off
   all of these too.
 - **Bind:** for 5 seconds afterwards, the next silk skill costs no silk and is 25% bigger, both
-  the way it looks and what it hits. Sharpdart's look is mostly Hornet herself, so only its hitbox
-  and burst grow. Rune Rage and Pale Nails are free too, but stay the same size.
+  the way it looks and what it hits, and it comes with wind. Meanwhile the silk skills in the HUD
+  show as usable, with wind circling them.
+  - Silk Spear becomes a long gust of wind, blowing out as far as the spear would go.
+  - Thread Storm has clouds of air spinning round it.
+  - Cross Stitch gathers the wind round Hornet in her stance, and her counter blows a gust.
+  - Sharpdart goes 25% farther, and leaves a trail of wind behind Hornet, with air rushing past
+    her, as wide as its hitbox.
+  - Rune Rage's runes look the same, but their blasts reach 25% farther: a ring of wind circles
+    each rune as far as its blast reaches, and bursts out as it blasts.
+  - Pale Nails' needles have streaks of wind orbiting them for as long as they're out.
 - **Passive:** Hornet moves 20% faster sideways in the air, including dashes, dash jumps and
   floating with Drifter's Cloak.
 - **Tools:** 1 blue and 1 yellow slot, and 2 silk skill slots (Up + Cast and Cast).
@@ -49,7 +57,8 @@ manager. Changes take effect the next time a save is loaded.
   attack. The down attack also has how long to hold before charging, how long the charge takes,
   how high the charged blast bounces Hornet, and how hard the blasts push her back up. The
   tornado also has its number of hits, duration and how far it rises.
-- **Bind:** how long the free silk skill lasts, and how much bigger its hitbox is.
+- **Bind:** how long the free silk skill lasts, and how much bigger its hitbox is (and how much
+  farther a free Sharpdart goes).
 - **Movement:** how much faster Hornet moves in the air.
 - **Sounds:** which of the game's sounds each attack plays, by name, and their volume. The
   charged blast and the needle strike play a second, heavier sound under their own. The mod has

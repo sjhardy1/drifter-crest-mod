@@ -232,6 +232,8 @@ internal static class DrifterMoveset
             Tornado.ClearCopies();
             if (!hc.GetComponent<WindBlessing>())
                 hc.gameObject.AddComponent<WindBlessing>();
+            if (!hc.GetComponent<BlessedSkills>())
+                hc.gameObject.AddComponent<BlessedSkills>();
             if (!hc.GetComponent<AirSpeed>())
                 hc.gameObject.AddComponent<AirSpeed>();
             if (!hc.GetComponent<GustLiftReset>())

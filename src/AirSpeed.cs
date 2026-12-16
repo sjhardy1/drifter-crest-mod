@@ -13,6 +13,7 @@ namespace DrifterCrest;
 /// sideways speed, and just after it divides it back, so the game always sees and sets her
 /// normal speeds and nothing builds up. Dividing also keeps a stop against a wall a stop.
 /// Runs after every other script's FixedUpdate, so it sees the speed they set.
+/// It also makes a Sharpdart cast for free by the Drifter's blessing go farther, the same way.
 /// </remarks>
 [DefaultExecutionOrder(10000)]
 internal sealed class AirSpeed : MonoBehaviour
@@ -32,11 +33,14 @@ internal sealed class AirSpeed : MonoBehaviour
     private void FixedUpdate()
     {
         Unboost();
-        if (!Applies())
+        if (!DrifterCrestPlugin.Crest.IsEquipped || !_hc.rb2d)
             return;
-        _factor = Settings.AirSpeed.Value;
-        if (_factor <= 1f)
+        float factor = Applies() ? Settings.AirSpeed.Value : 1f;
+        if (BlessedSkills.Charging)
+            factor *= Settings.BlessingHitbox.Value;
+        if (factor <= 1f)
             return;
+        _factor = factor;
         Vector2 v = _hc.rb2d.linearVelocity;
         _hc.rb2d.linearVelocity = new Vector2(v.x * _factor, v.y);
         _boosted = true;
@@ -64,8 +68,6 @@ internal sealed class AirSpeed : MonoBehaviour
 
     private bool Applies()
     {
-        if (!DrifterCrestPlugin.Crest.IsEquipped || !_hc.rb2d)
-            return false;
         HeroControllerStates s = _hc.cState;
         // Knockback, scene transitions and dying keep their own speeds.
         return !s.onGround && !s.wallSliding && !s.recoiling && !s.transitioning

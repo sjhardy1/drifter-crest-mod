@@ -36,6 +36,9 @@ internal sealed class WindBlessing : MonoBehaviour
     private HeroController _hc = null!;
     private float _blessedUntil = -1f, _castAt = -1f, _shrinkAt = -1f, _nextStreak;
 
+    /// <summary>Whether the blessing was active when the HUD was last told.</summary>
+    private bool _hudActive;
+
     /// <summary>Whether a silk skill is free right now.</summary>
     internal static bool Active =>
         _instance && Time.time < _instance!._blessedUntil && DrifterCrestPlugin.Crest.IsEquipped;
@@ -76,6 +79,8 @@ internal sealed class WindBlessing : MonoBehaviour
             else
                 ShrinkFinished();
         }
+        if (Active != _hudActive)
+            RefreshHud();
         if (!Active || Time.time < _nextStreak)
             return;
         // A breeze circling Hornet while the skill is free.
@@ -83,11 +88,30 @@ internal sealed class WindBlessing : MonoBehaviour
         WindSwirl.Play(_hc.transform.position, 1.1f, 1, 9f, 1, 0.7f, lifetime: 0.35f, follow: _hc.transform);
     }
 
+    /// <summary>
+    /// The HUD greys out silk skills that cost more silk than Hornet has, but only checks when her
+    /// silk changes. This has it check again whenever the blessing starts or ends, and gives the
+    /// skills their breeze.
+    /// </summary>
+    private void RefreshHud()
+    {
+        _hudActive = Active;
+        if (_hudActive)
+            HudBreeze.AddToHud();
+        foreach (ToolHudIcon icon in FindObjectsByType<ToolHudIcon>(FindObjectsSortMode.None))
+        {
+            if (icon.CurrentTool && icon.CurrentTool.Type == ToolItemType.Skill)
+                icon.UpdateDisplayInstant();
+        }
+    }
+
     /// <summary>The hero is about to cast a skill, which is free and enlarged if it's blessed.</summary>
-    private void OnCast()
+    private void OnCast(ToolItem skill)
     {
         Shrink();
         _castAt = Active ? Time.time : -1f;
+        if (Active)
+            BlessedSkills.Begin(skill);
     }
 
     /// <summary>The cast took its silk, so it did happen: the blessing is used up.</summary>
@@ -189,7 +213,7 @@ internal sealed class WindBlessing : MonoBehaviour
         {
             ToolItem? tool = __instance.willThrowTool;
             if (_instance && tool && tool!.Type == ToolItemType.Skill)
-                _instance!.OnCast();
+                _instance!.OnCast(tool!);
         }
     }
 
