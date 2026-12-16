@@ -15,7 +15,7 @@ off an enemy sends a faint updraft rising across the whole screen, over everythi
 - **Needle Strike:** one large spin all around Hornet.
 - **Dash attack:** Hornet leaps forward and performs a spinning attack.
 - **Updraft:** Whenever Hornet's side attack, dash attack, or needle strike make contact with a target, a gentle breeze will lift her up, triggering a pogo that launches her extra high.
-- **Bind:** once the crest has evolved (see below), for 5 seconds after binding, the next silk skill costs no silk and is 25% larger.
+- **Bind:** once the crest has evolved (see below), for 5 seconds after binding, the next silk skill costs no silk and is 50% larger.
 - **Passive:** Hornet travels 20% faster while not on the ground.
 - **Tools:** 1 blue and 1 yellow slot, and 2 silk skill slots.
   Memory lockets unlock 1 more blue slot, 1 more yellow slot and 1 red slot.
