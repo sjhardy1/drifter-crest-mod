@@ -30,7 +30,7 @@ off an enemy sends a faint updraft rising across the whole screen, over everythi
 
   ![Dash attack](https://raw.githubusercontent.com/sjhardy1/drifter-crest-mod/master/media/dashattack-drifter.gif)
 
-- **Updraft:** Whenever Hornet's side attack, dash attack, or needle strike make contact with a target, a gentle breeze will lift her up, triggering a pogo that launches her extra high.
+- **Updraft:** Whenever Hornet's side attack, dash attack, or needle strike make contact with a target while she is airborne, a gentle breeze will lift her up, triggering a pogo that launches her extra high.
 
   ![Updraft](https://raw.githubusercontent.com/sjhardy1/drifter-crest-mod/master/media/updraft-drifter.gif)
 
