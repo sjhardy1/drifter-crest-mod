@@ -85,6 +85,14 @@ next time a save file is loaded, plain again if it had evolved, reopens the chap
 the lockets that were used on it, lets the Seamstress talk about it again (taking back the
 lockets she gave), and turns itself off.
 
+## Languages
+
+English, French, German, Italian, Spanish, Brazilian Portuguese, Russian, Japanese, Korean,
+Simplified Chinese and Traditional Chinese, following the game's language setting. The
+translations haven't been checked by native speakers, so corrections are welcome. The
+text is in `languages/` next to the mod's `.dll`, one file per language (`zh_tw.json` is
+Traditional Chinese).
+
 ## Building
 
 1. Install the .NET SDK.

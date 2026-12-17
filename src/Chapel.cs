@@ -306,7 +306,7 @@ internal static class Chapel
         if (!Language._currentEntrySheets.TryGetValue("Titles", out Dictionary<string, string> titles))
             return;
         titles[$"{ours}_SUPER"] = titles.TryGetValue($"{vanilla}_SUPER", out string super) ? super : "Chapel of the";
-        titles[$"{ours}_MAIN"] = new LocalisedString($"Mods.{DrifterCrestPlugin.Id}", "CREST_NAME");
+        titles[$"{ours}_MAIN"] = new LocalisedString($"Mods.{DrifterCrestPlugin.Id}", "CHAPEL_TITLE");
         titles[$"{ours}_SUB"] = "";
 
         GameObject title = new("Area Title Controller");
