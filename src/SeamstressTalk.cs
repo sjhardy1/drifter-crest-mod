@@ -62,8 +62,8 @@ internal static class SeamstressTalk
 
     internal static void Init()
     {
-        SceneManager.sceneLoaded += OnSceneLoaded;
-        SceneManager.sceneUnloaded += OnSceneUnloaded;
+        SceneEvents.Loaded += OnSceneLoaded;
+        SceneEvents.Unloaded += OnSceneUnloaded;
     }
 
     /// <summary>Whether what she says next gives the locket that evolves the crest.</summary>

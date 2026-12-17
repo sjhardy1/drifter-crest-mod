@@ -87,8 +87,8 @@ internal static class Chapel
 
     internal static void Init()
     {
-        SceneManager.sceneLoaded += OnSceneLoaded;
-        SceneManager.sceneUnloaded += OnSceneUnloaded;
+        SceneEvents.Loaded += OnSceneLoaded;
+        SceneEvents.Unloaded += OnSceneUnloaded;
     }
 
     /// <returns>Whether to go on with the transition now.</returns>
@@ -201,6 +201,8 @@ internal static class Chapel
             && load.SceneName == EntranceScene && load.EntryGateName == EntranceDoor;
 
         SpriteRenderer[] stone = ChapelDecor.Add(scene, EntrancePosition, ChapelDecor.Entrance);
+        DrifterCrestPlugin.Log.LogInfo(
+            $"Set up the Chapel of the Drifter's entrance, {(isShut ? "shut" : "open")}, with {stone.Length} pieces.");
         // Still open as she comes out with the crest, to shut behind her.
         SpriteRenderer[] light = [];
         if (!isShut || isLeaving)

@@ -37,9 +37,9 @@ internal sealed class SceneDonor(string sceneName)
         Addressables.ResourceManager.Acquire(load);
         _assets = load;
 
-        SceneManager.sceneLoaded += OnLoaded;
+        SceneEvents.Loaded += OnLoaded;
         yield return load.Result.ActivateAsync();
-        SceneManager.sceneLoaded -= OnLoaded;
+        SceneEvents.Loaded -= OnLoaded;
 
         // What the rest of the room had prepared to spawn, like the game does when leaving one.
         PersonalObjectPool.PreUnloadingScene(sceneName);
