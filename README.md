@@ -112,3 +112,7 @@ The crest, the HUD frame round the silk orb and the icons are drawn by
 - [FsmUtil](https://thunderstore.io/c/hollow-knight-silksong/p/silksong_modding/FsmUtil/)
 - [SilksongPrepatcher](https://thunderstore.io/c/hollow-knight-silksong/p/silksong_modding/SilksongPrepatcher/)
 - [I18N](https://thunderstore.io/c/hollow-knight-silksong/p/silksong_modding/I18N/)
+
+## Feedback
+
+Feel free to contact me on discord @greatbabyred
