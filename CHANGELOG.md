@@ -1,3 +1,7 @@
+## v0.2.0
+- Added follow-up attack
+- Removed updraft FX from down-attacks
+
 ## v0.1.3
 - Fixed an issue where the Chapel could fail to load in
 
