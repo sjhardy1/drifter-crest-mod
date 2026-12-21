@@ -428,11 +428,11 @@ internal sealed class DrifterMoveset
             return;
         }
         FsmGameObject current = sprint.GetGameObjectVariable("Current Attack");
-        slash.InsertMethod(0, () =>
+        slash.InsertMethod(0, () => Guarded.Run(() =>
         {
             if (Current?._moveset.DashSlash?.Steps[0].GameObject is GameObject spin && spin)
                 current.Value = spin;
-        });
+        }, "starting the dash attack"));
         _fixedSprint = sprint;
     }
 

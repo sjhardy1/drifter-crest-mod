@@ -176,13 +176,13 @@ internal static class ChapelShrine
         fsm.MustGetState("Set Return").RemoveActionsOfType<SetDeathRespawnMarker>();
 
         // Hornet reappears where she is, which would've been the middle.
-        fsm.MustGetState("Set Return").InsertMethod(0, _ =>
+        fsm.MustGetState("Set Return").InsertMethod(0, _ => Guarded.Run(() =>
         {
             Transform hero = HeroController.instance.transform;
             hero.position = new Vector3(shrine.transform.position.x, hero.position.y, hero.position.z);
             Chapel.RespawnOutside();
             ChapelLights.PutOut(shrine.scene);
-        });
+        }, "returning from taking the crest"));
 
         // This is what the autosave would be called.
         foreach (SetEnumValue autoSave in fsm.MustGetState("Reaper 2").Actions.OfType<SetEnumValue>())

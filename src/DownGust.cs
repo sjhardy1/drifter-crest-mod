@@ -15,7 +15,7 @@ namespace DrifterCrest;
 /// or leaving the room ends it cleanly. Hits are reported by the vanilla reaction FSM on each
 /// blast, which sends "ATTACK LANDED".
 /// </remarks>
-internal sealed class DownGust : FsmStateAction
+internal sealed class DownGust : GuardedAction
 {
     private enum Phase { Gust, Charge, Gale }
 
@@ -68,7 +68,7 @@ internal sealed class DownGust : FsmStateAction
         endStates = [start, bounce];
     }
 
-    public override void OnEnter()
+    protected override void Begin()
     {
         _hc = HeroController.instance;
         PogoHeight.Clear();
@@ -98,6 +98,19 @@ internal sealed class DownGust : FsmStateAction
     /// </summary>
     public override bool Event(FsmEvent fsmEvent)
     {
+        try
+        {
+            return HoldsBounce(fsmEvent);
+        }
+        catch (System.Exception e)
+        {
+            Fail(e);
+            return false;
+        }
+    }
+
+    private bool HoldsBounce(FsmEvent fsmEvent)
+    {
         if (_sendingBounce || _phase != Phase.Gust || fsmEvent == null || fsmEvent.Name is not (Landed or Tinked))
             return false;
         if (!AttackHeld || _hc.CheckTouchingGround())
@@ -116,7 +129,7 @@ internal sealed class DownGust : FsmStateAction
         _sendingBounce = false;
     }
 
-    public override void OnUpdate()
+    protected override void Step()
     {
         _timer += Time.deltaTime;
         switch (_phase)
@@ -158,7 +171,7 @@ internal sealed class DownGust : FsmStateAction
         }
     }
 
-    public override void OnExit()
+    protected override void End()
     {
         // The reaction FSM's "ATTACK LANDED" brings the bounce state next, which needs to know
         // which blast it was.
@@ -257,9 +270,9 @@ internal sealed class DownGust : FsmStateAction
 }
 
 /// <summary>Bounces Hornet off what a blast hit, then hands control back.</summary>
-internal sealed class DownGustBounce : FsmStateAction
+internal sealed class DownGustBounce : GuardedAction
 {
-    public override void OnEnter()
+    protected override void Begin()
     {
         HeroController hc = HeroController.instance;
         hc.rb2d.linearVelocity = Vector2.zero;

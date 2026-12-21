@@ -157,7 +157,10 @@ internal static class SeamstressTalk
         evolve.AddTransition("FINISHED", EndState);
         fsm.InsertMethod(LocketEndState, 0, action =>
         {
-            if (CrestEvolution.IsDue)
+            // If that can't be told, the talk ends as usual and the crest evolves at the next load.
+            bool due = false;
+            Guarded.Run(() => due = CrestEvolution.IsDue, "checking whether the crest evolves");
+            if (due)
                 action.Fsm.Event(FsmEvent.GetFsmEvent(EvolveEvent));
         });
         fsm.AddTransition(LocketEndState, EvolveEvent, EvolveState);
@@ -177,22 +180,34 @@ internal static class SeamstressTalk
         }
 
         // Before anything else she'd say, but after first meeting her.
+        // If that goes wrong, she says what she would have instead.
         fsm.InsertMethod(ChoiceState, 0, action =>
         {
-            PlayerData save = PlayerData.instance;
-            if (!save.MetSeamstress || Talks.FirstOrDefault(talk => !talk.IsHeard && talk.IsDue(save)) is not { } due)
-                return;
-            SceneData.instance.PersistentBools.SetValue(new PersistentItemData<bool>
-            {
-                SceneName = SceneName,
-                ID = due.Id,
-                Value = true,
-            });
-            action.Fsm.Event(FsmEvent.GetFsmEvent(due.Event));
+            Talk? due = null;
+            Guarded.Run(() => due = ChooseTalk(), "choosing what the Seamstress says");
+            if (due != null)
+                action.Fsm.Event(FsmEvent.GetFsmEvent(due.Event));
         });
     }
 
-    private static void GiveLocket()
+    /// <summary>The talk that she has to have next, remembered as heard, if there is one.</summary>
+    private static Talk? ChooseTalk()
+    {
+        PlayerData save = PlayerData.instance;
+        if (!save.MetSeamstress || Talks.FirstOrDefault(talk => !talk.IsHeard && talk.IsDue(save)) is not { } due)
+            return null;
+        SceneData.instance.PersistentBools.SetValue(new PersistentItemData<bool>
+        {
+            SceneName = SceneName,
+            ID = due.Id,
+            Value = true,
+        });
+        return due;
+    }
+
+    private static void GiveLocket() => Guarded.Run(GiveLocketNow, "giving a memory locket");
+
+    private static void GiveLocketNow()
     {
         if (CollectableItemManager.GetItemByName(CrestReset.LocketName) is { } locket && locket)
             locket.Get(1, showPopup: true);

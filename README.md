@@ -122,6 +122,25 @@ The crest, the HUD frame round the silk orb and the icons are drawn by
 - [SilksongPrepatcher](https://thunderstore.io/c/hollow-knight-silksong/p/silksong_modding/SilksongPrepatcher/)
 - [I18N](https://thunderstore.io/c/hollow-knight-silksong/p/silksong_modding/I18N/)
 
+## Compatibility with other mods
+
+### Silksong Multiplayer (SSMP)
+
+The crest works with [SSMP](https://thunderstore.io/c/hollow-knight-silksong/p/SSMP/SSMP/), with
+some limits that can't be fixed from this mod:
+
+- SSMP only knows the game's own crests, so other players see you wearing the Hunter crest.
+- Other players don't see the Drifter Crest's own attacks and effects. When an attack shares a
+  name with a vanilla one, they see Hunter's version instead.
+- In PvP, your hits on other players are Hunter's attacks, not the Drifter Crest's.
+
+### Other mods
+
+If another mod throws an error, this mod logs it and carries on. A move that runs into an error
+ends early, and Hornet gets control back. If something still goes wrong, please send your
+`BepInEx/LogOutput.log`. Setting `UnityLogListening = true` in `BepInEx/config/BepInEx.cfg`
+adds other mods' errors to that log.
+
 ## Feedback
 
 Feel free to contact me on discord @greatbabyred

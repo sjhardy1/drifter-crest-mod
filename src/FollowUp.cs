@@ -132,7 +132,7 @@ internal readonly struct HunterDive
 /// The dive, as a state of the sprint FSM: a short wind-up hanging in the air, then a dive
 /// diagonally down the way Hornet faces, bouncing her off whatever it hits, like Hunter's.
 /// </summary>
-internal sealed class FollowUpDive : FsmStateAction
+internal sealed class FollowUpDive : GuardedAction
 {
     private enum Phase { Antic, Dive }
 
@@ -143,7 +143,7 @@ internal sealed class FollowUpDive : FsmStateAction
     private Phase _phase;
     private float _timer;
 
-    public override void OnEnter()
+    protected override void Begin()
     {
         _hc = HeroController.instance;
         _attack = DrifterMoveset.Current?.FollowUpAttack;
@@ -174,7 +174,7 @@ internal sealed class FollowUpDive : FsmStateAction
         PlayPose(DrifterAnimations.FollowUpAntic);
     }
 
-    public override void OnUpdate()
+    protected override void Step()
     {
         _timer += Time.deltaTime;
         if (_phase == Phase.Antic)
@@ -199,7 +199,7 @@ internal sealed class FollowUpDive : FsmStateAction
         _hc.rb2d.linearVelocity = new Vector2(Forward * _dive.Speed, -_dive.Speed);
     }
 
-    public override void OnExit()
+    protected override void End()
     {
         _hc.AffectedByGravity(true);
         _attack?.EndAttack();
@@ -288,7 +288,13 @@ internal sealed class FollowUpHit : MonoBehaviour
 [HarmonyLib.HarmonyPatch(typeof(HeroController), "Attack")]
 internal static class FollowUpAttackPatch
 {
-    private static bool Prefix(HeroController __instance) => !FollowUp.TryStart(__instance);
+    private static bool Prefix(HeroController __instance)
+    {
+        // On an error, the attack goes ahead as usual.
+        bool started = false;
+        Guarded.Run(() => started = FollowUp.TryStart(__instance), "starting the follow-up attack");
+        return !started;
+    }
 }
 
 [HarmonyLib.HarmonyPatch(typeof(HeroController), "Start")]

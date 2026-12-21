@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Linq;
 using HarmonyLib;
@@ -100,7 +101,7 @@ internal static class CrestEvolution
 /// revealed with the evolved crest, which appears on the HUD. The waits, fades, message and
 /// sounds are Eva's (see <see cref="EvolveScreen"/>); the gale around Hornet is this crest's own.
 /// </summary>
-internal sealed class EvolveSequence : FsmStateAction
+internal sealed class EvolveSequence : GuardedAction
 {
     /// <summary>How long Hornet powers up for before the flash. Eva's takes as long as she does.</summary>
     private const float PowerUpTime = 2.5f;
@@ -108,18 +109,32 @@ internal sealed class EvolveSequence : FsmStateAction
     /// <summary>A moment to see the memory locket arrive first.</summary>
     private const float LocketTime = 1f;
 
+    /// <summary>
+    /// The longest the sequence ever waits in one go is a few seconds, so if it hasn't moved on in
+    /// this long, it has stopped without saying so, and it ends instead of leaving Hornet stuck.
+    /// </summary>
+    private const float StallTime = 20f;
+
     private Coroutine? _running;
     private bool _unlocked, _done, _wasPauseDisabled;
+    private float _lastStep;
 
-    public override void OnEnter()
+    protected override void Begin()
     {
         _unlocked = _done = false;
         _wasPauseDisabled = PlayerData.instance.disablePause;
         PlayerData.instance.disablePause = true;
-        _running = Fsm.Owner.StartCoroutine(Run());
+        _lastStep = Time.unscaledTime;
+        _running = Fsm.Owner.StartCoroutine(Guarded.Routine(Run(), Fail, () => _lastStep = Time.unscaledTime));
     }
 
-    public override void OnExit()
+    protected override void Step()
+    {
+        if (!_done && Time.unscaledTime - _lastStep > StallTime)
+            Fail(new TimeoutException($"The crest's evolution stopped for {StallTime} seconds."));
+    }
+
+    protected override void End()
     {
         if (_running != null && Fsm.Owner)
             Fsm.Owner.StopCoroutine(_running);
@@ -127,13 +142,20 @@ internal sealed class EvolveSequence : FsmStateAction
         if (_done)
             return;
 
-        // Cut short: the crest evolves anyway, and Hornet and the screen go back to normal.
+        // Cut short: the crest evolves anyway, and Hornet and the screen go back to normal. Each
+        // of these on its own, so that one going wrong doesn't keep the others from happening.
         if (!_unlocked)
-            CrestEvolution.Unlock();
-        ScreenFaderUtils.Fade(ScreenFaderUtils.GetColour(), Color.clear, 0.5f);
-        HeroController.instance.StartAnimationControl();
+        {
+            Guarded.Run(CrestEvolution.Unlock, "evolving the crest");
+            // She'd be wearing a crest that's been replaced otherwise.
+            if (DrifterCrestPlugin.Crest.IsEquipped)
+                Guarded.Run(() => ToolItemManager.AutoEquip(CrestEvolution.Evolved, markTemp: false, removeTools: false),
+                    "equipping the evolved crest");
+        }
+        Guarded.Run(() => ScreenFaderUtils.Fade(ScreenFaderUtils.GetColour(), Color.clear, 0.5f), "clearing the screen");
+        Guarded.Run(HeroController.instance.StartAnimationControl, "giving Hornet's animations back");
         PlayerData.instance.disablePause = _wasPauseDisabled;
-        EvolveScreen.Release();
+        Guarded.Run(EvolveScreen.Release, "letting go of Eva's message");
     }
 
     private IEnumerator Run()
