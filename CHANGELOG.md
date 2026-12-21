@@ -1,4 +1,4 @@
-## Unreleased
+## v0.2.1
 - Fixed dash attacks not working with Silksong Multiplayer (SSMP)
 - Fixed the game locking up when the crest evolved with Silksong Multiplayer (SSMP) installed
 - Improved resiliency against errors from other mods: moves and the crest's evolution now end cleanly instead of leaving Hornet stuck
