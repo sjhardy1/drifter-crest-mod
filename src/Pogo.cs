@@ -69,48 +69,113 @@ internal static class PogoHeight
 {
     private static HeroSlashBounceConfig? _config;
     private static float _height = 1f, _until = -1f;
+    private static bool _weighable;
 
     /// <param name="height">How many times as high as a normal pogo.</param>
-    internal static void Queue(float height)
+    /// <param name="weighable">
+    /// Whether the Weighted Belt keeps it lower: the wind lifting Hornet off what the side thrust,
+    /// dash attack or needle strike hit.
+    /// </param>
+    internal static void Queue(float height, bool weighable = false)
     {
         _height = height;
+        _weighable = weighable;
         _until = Time.time + 1f;
     }
 
     internal static void Clear() => _until = -1f;
 
     /// <summary>The queued bounce's config, if there is one, which also unqueues it.</summary>
-    internal static HeroSlashBounceConfig? Take(HeroController hc)
+    /// <param name="launch">How fast to send Hornet up as it starts, instead of its own rise, or -1.</param>
+    internal static HeroSlashBounceConfig? Take(HeroController hc, out float launch)
     {
+        launch = -1f;
         if (Time.time > _until)
             return null;
         _until = -1f;
+        if (_weighable && WeightedBelt.IsEquipped)
+            return Weighted(hc, _height, Settings.WeightedBeltRise.Value, out launch);
         return Config(hc, _height);
+    }
+
+    /// <summary>How many more physics steps than a normal pogo's a bounce rises at jump speed for.</summary>
+    private static int Higher(HeroController hc, float height)
+    {
+        // A pogo rises for the jump steps left after JumpSteps, so starting lower rises for longer.
+        int rise = Mathf.Max(hc.JUMP_STEPS - HeroSlashBounceConfig.Default.JumpSteps, 1);
+        return Mathf.RoundToInt(rise * height);
     }
 
     private static HeroSlashBounceConfig Config(HeroController hc, float height)
     {
+        int higher = Higher(hc, height);
+        // Low enough that letting go of jump doesn't cut it short.
+        return Steps(hc.JUMP_STEPS - higher, HeroSlashBounceConfig.Default.JumpedSteps - higher);
+    }
+
+    /// <summary>
+    /// A bounce that rises only <paramref name="share"/> as high. A bounce rises at jump speed
+    /// for some physics steps, then slows down under gravity on its own, so it has fewer of those
+    /// steps; and when slowing down alone would take her too high, it has none, and starts slower.
+    /// </summary>
+    private static HeroSlashBounceConfig Weighted(HeroController hc, float height, float share, out float launch)
+    {
+        launch = -1f;
+        float speed = hc.JUMP_SPEED, perStep = speed * Time.fixedDeltaTime;
+        float gravity = Mathf.Max(-Physics2D.gravity.y * hc.DEFAULT_GRAVITY, 0.01f);
+        float coast = speed * speed / (2f * gravity);
+        // The steps from JumpSteps up to JUMP_STEPS, both included.
+        int steps = Higher(hc, height) + 1;
+        float target = (steps * perStep + coast) * share;
+        int normalJumped = HeroSlashBounceConfig.Default.JumpedSteps;
+        if (target >= coast + perStep)
+        {
+            int fewer = Mathf.Max(Mathf.RoundToInt((target - coast) / perStep), 1);
+            return Steps(hc.JUMP_STEPS - fewer + 1, normalJumped - fewer);
+        }
+        // Starting past JUMP_STEPS, the game stops rising at jump speed at once.
+        launch = Mathf.Sqrt(2f * gravity * target);
+        return Steps(hc.JUMP_STEPS + 1, normalJumped);
+    }
+
+    private static HeroSlashBounceConfig Steps(int jumpSteps, int jumpedSteps)
+    {
         if (!_config)
             _config = ScriptableObject.CreateInstance<HeroSlashBounceConfig>();
-        HeroSlashBounceConfig normal = HeroSlashBounceConfig.Default;
-        // A pogo rises for the jump steps left after JumpSteps, so starting lower rises for longer.
-        int rise = Mathf.Max(hc.JUMP_STEPS - normal.JumpSteps, 1);
-        int higher = Mathf.RoundToInt(rise * height);
-        _config!.jumpSteps = hc.JUMP_STEPS - higher;
-        // Low enough that letting go of jump doesn't cut it short.
-        _config.jumpedSteps = normal.JumpedSteps - higher;
+        _config!.jumpSteps = jumpSteps;
+        _config.jumpedSteps = jumpedSteps;
         return _config;
     }
+}
+
+/// <summary>The Weighted Belt, which keeps Hornet lower when the wind lifts her.</summary>
+internal static class WeightedBelt
+{
+    internal static bool IsEquipped =>
+        GlobalSettings.Gameplay.WeightedAnkletTool is { } tool && tool && tool.IsEquipped;
 }
 
 /// <summary>Swaps in the higher bounce when one is queued.</summary>
 [HarmonyPatch(typeof(HeroController), nameof(HeroController.DownspikeBounce))]
 internal static class PogoHeightPatch
 {
-    private static void Prefix(HeroController __instance, ref HeroSlashBounceConfig? bounceConfig)
+    private static void Prefix(HeroController __instance, ref HeroSlashBounceConfig? bounceConfig, out float __state)
     {
-        HeroSlashBounceConfig? higher = PogoHeight.Take(__instance);
+        __state = -1f;
+        HeroSlashBounceConfig? higher = PogoHeight.Take(__instance, out float launch);
         if (higher && DrifterCrestPlugin.IsEquipped)
+        {
             bounceConfig = higher;
+            __state = launch;
+        }
+    }
+
+    /// <summary>Starts a lower bounce at its own speed, since it doesn't rise at jump speed.</summary>
+    private static void Postfix(HeroController __instance, float __state)
+    {
+        if (__state < 0f)
+            return;
+        Rigidbody2D body = __instance.rb2d;
+        body.linearVelocity = new Vector2(body.linearVelocity.x, __state);
     }
 }

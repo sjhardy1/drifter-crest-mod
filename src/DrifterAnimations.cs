@@ -20,11 +20,17 @@ internal static class DrifterAnimations
     internal const string Tornado = "Drifter Tornado";
     internal const string Spin = "Drifter Spin";
     internal const string DashSpin = "Drifter Dash Spin";
+    internal const string FollowUp = "Drifter Follow Up";
 
     // Hornet's poses during the down attack, which controls her movement.
     internal const string DownGust = "Drifter DownGust";
     internal const string Charge = "Drifter Charge";
     internal const string GaleDown = "Drifter Gale Down";
+
+    // Hornet's poses during the follow-up: Hunter's down attack, under names of their own so
+    // that they don't replace Hunter's.
+    internal const string FollowUpAntic = "Drifter Follow Up Antic";
+    internal const string FollowUpDive = "Drifter Follow Up Dive";
 
     /// <summary>How long the dash attack's two spins take together.</summary>
     internal const float DashSpinTime = 0.38f;
@@ -49,7 +55,9 @@ internal static class DrifterAnimations
             // One full turn: the arc sweeping round into a full circle, then trailing away.
             Clip(Spin, 14, Frames(beast, "SpinBall Effect", 0, 1, 2, 3, 6), triggers: [1, 4]),
             // Two turns. Dash attacks deal damage for the whole clip.
-            Clip(DashSpin, 11f / DashSpinTime, Frames(beast, "SpinBall Effect", 0, 1, 2, 3, 4, 5, 2, 3, 4, 5, 6)));
+            Clip(DashSpin, 11f / DashSpinTime, Frames(beast, "SpinBall Effect", 0, 1, 2, 3, 4, 5, 2, 3, 4, 5, 6)),
+            // A little longer than the dive, so that its hitbox is on until the dive ends it.
+            FollowUpStreak(hunter, HunterDive.Current.DiveTime + 0.05f));
 
         SetClips(Hornet,
             // A forward thrust instead of a swing.
@@ -66,7 +74,25 @@ internal static class DrifterAnimations
             // The dash attack takes Beast's leap, with a spin instead of the slash at the end.
             Clip("Dash Attack Antic", 24, Frames(beast, "Dash Attack Antic", 0, 1)),
             Clip("Dash Attack Leap", 16, Frames(beast, "Dash Attack Leap", 0, 1)),
-            Clip("Dash Attack Slash", 10f / DashSpinTime, Frames(beast, "SpinBall", 1, 2, 3, 2, 3, 2, 3, 2, 3, 4)));
+            Clip("Dash Attack Slash", 10f / DashSpinTime, Frames(beast, "SpinBall", 1, 2, 3, 2, 3, 2, 3, 2, 3, 4)),
+            // Hunter's down attack, as the game plays it.
+            Clip(FollowUpAntic, 42.9f, Frames(hunter, "DownSpike Antic", 0, 1, 2)),
+            Clip(FollowUpDive, 25f, Frames(hunter, "DownSpike", 0, 1, 2, 3), loopStart: 2));
+    }
+
+    /// <summary>
+    /// Hunter's down attack's streak, at its own speed, its middle repeated to last
+    /// <paramref name="seconds"/>. The hitbox is on for all of it.
+    /// </summary>
+    private static tk2dSpriteAnimationClip FollowUpStreak(tk2dSpriteAnimation hunter, float seconds)
+    {
+        const float fps = 33.3f;
+        List<int> frames = [0, 1];
+        while (frames.Count + 1 < fps * seconds)
+            frames.Add(frames.Count % 2 == 0 ? 2 : 3);
+        frames.Add(4);
+        return Clip(FollowUp, frames.Count / Mathf.Max(seconds, 0.02f), Frames(hunter, "DownSlashEffect", [.. frames]),
+            triggers: [0, frames.Count - 1]);
     }
 
     private static tk2dSpriteAnimation CreateLibrary(string name)

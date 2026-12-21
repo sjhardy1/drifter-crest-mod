@@ -268,7 +268,7 @@ internal sealed class DownGustBounce : FsmStateAction
         // The charged blast bounces her far higher than a pogo.
         if (DownGust.LastWasGale)
             PogoHeight.Queue(Settings.GaleBounce.Value);
-        Updraft.Play(hc, DownGust.LastWasGale ? 1.7f : 1f);
+        // A plain pogo: the updraft's wind and sound are for the other attacks' bounces.
         Finish();
     }
 }

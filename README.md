@@ -28,10 +28,12 @@ Requires version 1.1 or newer of the game.
 
   ![Dash attack](https://raw.githubusercontent.com/sjhardy1/drifter-crest-mod/master/media/dashattack-drifter.gif)
 
-- **Updraft:** Whenever Hornet's side attack, dash attack, or needle strike make contact with a target while she is airborne, a gentle breeze will lift her up, triggering a pogo that launches her extra high.
+- **Updraft:** Whenever Hornet's side attack, dash attack, or needle strike make contact with a target while she is airborne, a gentle breeze will lift her up, triggering a pogo that launches her extra high. Then, her next midair attack becomes a diagonal follow-up strike (holding down does a normal down attack instead)
 
   ![Updraft](https://raw.githubusercontent.com/sjhardy1/drifter-crest-mod/master/media/updraft-drifter.gif)
 
+  With the **Weighted Belt** equipped, the updraft lifts Hornet half as high. 
+  
 - **Bind:** once the crest has evolved (see below), for 5 seconds after binding, the next silk skill costs no silk and is 50% larger.
 - **Passive:** Hornet travels 20% faster while not on the ground.
 - **Tools:** 1 blue and 1 yellow slot, and 2 silk skill slots.
@@ -50,8 +52,11 @@ manager. Changes take effect the next time a save is loaded.
   attack. The down attack also has how long to hold before charging, how long the charge takes,
   how high the charged blast bounces Hornet, and how hard the blasts push her back up. The
   tornado also has its number of hits, duration and how far it rises.
+- **Follow Up:** the dive's damage, size, speed and length, and how long after an updraft it can
+  come.
 - **Bind:** how long the free silk skill lasts, and how much bigger its hitbox is (and how much
   farther a free Sharpdart goes).
+- **Tools:** how much of the updraft's rise is left with the Weighted Belt.
 - **Movement:** how much faster Hornet moves in the air.
 - **Sounds:** which of the game's sounds each attack and the crest evolving play, by name, and
   their volume. The charged blast and the needle strike play a second, heavier sound under their

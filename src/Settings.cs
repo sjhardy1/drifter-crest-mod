@@ -11,7 +11,8 @@ namespace DrifterCrest;
 internal static class Settings
 {
     private const string Needle = "Needle", Side = "Side Slash", Down = "Down Slash", Up = "Tornado",
-        Strike = "Needle Strike", Dash = "Dash Slash", Bind = "Bind", Movement = "Movement", Sounds = "Sounds";
+        Strike = "Needle Strike", Dash = "Dash Slash", FollowUpSection = "Follow Up", Bind = "Bind", Movement = "Movement",
+        Tools = "Tools", Sounds = "Sounds";
 
     private static ConfigFile _file = null!;
 
@@ -53,6 +54,14 @@ internal static class Settings
     internal static ConfigEntry<float> DashDamage = null!;
     internal static ConfigEntry<float> DashSize = null!;
 
+    internal static ConfigEntry<float> FollowUpDamage = null!;
+    internal static ConfigEntry<float> FollowUpSize = null!;
+    internal static ConfigEntry<float> FollowUpWindow = null!;
+    internal static ConfigEntry<float> FollowUpSpeed = null!;
+    internal static ConfigEntry<float> FollowUpTime = null!;
+
+    internal static ConfigEntry<float> WeightedBeltRise = null!;
+
     internal static ConfigEntry<float> BlessingTime = null!;
     internal static ConfigEntry<float> BlessingHitbox = null!;
 
@@ -87,7 +96,7 @@ internal static class Settings
         WindAmount = Number(Needle, "WindAmount", 1f, 0f, 3f,
             "How many wind streaks the bind's wind and the column of rising air make. With 0 they make none.");
         ScreenWideUpdraft = file.Bind(Needle, "ScreenWideUpdraft", true,
-            "When Hornet bounces off an enemy, wind rushes up across the whole screen. "
+            "When the side thrust, dash attack or needle strike bounces Hornet off something, wind rushes up across the whole screen. "
             + "Turned off, a column of rising air carries her up instead.");
         PogoHeight = Number(Needle, "PogoHeight", 1.4f, 1f, 3f,
             "How many times higher than a normal pogo the side thrust, needle strike and dash attack bounce Hornet "
@@ -142,6 +151,20 @@ internal static class Settings
         DashSize = Number(Dash, "Size", 1.3f, 0.25f, 4f,
             "How big the circles are. At 1 they reach about 1.7 units from Hornet.");
 
+        FollowUpDamage = Damage(FollowUpSection, "Damage", 1f);
+        FollowUpSize = Size(FollowUpSection, "Size", "the follow-up dive");
+        FollowUpWindow = Number(FollowUpSection, "Window", 2f, 0.1f, 10f,
+            "Seconds after the wind lifts Hornet during which her next attack is the follow-up dive. "
+            + "It also ends when she lands or clings to a wall. Wanderer's dash attack combo allows 0.15.");
+        FollowUpSpeed = Number(FollowUpSection, "Speed", 1f, 0.25f, 3f,
+            "How fast the dive is, as a multiple of Hunter's down attack, which dives at 26 units a second.");
+        FollowUpTime = Number(FollowUpSection, "Time", 1f, 0.25f, 5f,
+            "How long the dive lasts, as a multiple of Hunter's down attack, which dives for 0.1 seconds.");
+
+        WeightedBeltRise = Number(Tools, "WeightedBeltRise", 0.5f, 0f, 1f,
+            "With the Weighted Belt, how much of the usual rise is left when the wind lifts Hornet off what the "
+            + "side thrust, dash attack or needle strike hit. 0.5 is 50% less.");
+
         BlessingTime = Number(Bind, "FreeSkillTime", 5f, 0f, 60f,
             "Seconds after binding during which a silk skill costs no silk.");
         BlessingHitbox = Number(Bind, "FreeSkillHitbox", 1.5f, 1f, 3f,
@@ -152,7 +175,7 @@ internal static class Settings
 
         WindVolume = Number(Sounds, "Volume", 1f, 0f, 2f, "Volume of the crest's wind sounds. Above 1 makes them louder than the game's own sounds.");
         AttackSound = Sound("Attack", "hero_dash", "the whoosh of every needle attack");
-        PogoSound = Sound("Pogo", "wind_whistle", "bouncing off an enemy");
+        PogoSound = Sound("Pogo", "wind_whistle", "the side thrust, dash attack or needle strike bouncing Hornet off something");
         GustSound = Sound("Blast", "wind_gust", "the down attack's blast of air");
         ChargeSound = Sound("Charge", "hornet_superjump_pt_3_charge_ready", "charging the down attack");
         GaleSound = Sound("ChargedBlast", "hornet_superjump_pt_7_hornet_jump_big_2d", "the charged blast");

@@ -30,6 +30,17 @@ internal sealed class DrifterMoveset
     private static readonly Vector2[] LanceTinkerHitbox =
         [new(-3.95f, 0f), new(-3.4f, 0.25f), new(-3.0f, 0f), new(-3.4f, -0.25f)];
 
+    /// <summary>Hunter's down attack's hitbox: a streak down and forwards from her needle.</summary>
+    private static readonly Vector2[] FollowUpHitbox =
+    [
+        new(-0.087f, 0.147f), new(-0.012f, -0.509f), new(-1.024f, -1.399f), new(-1.903f, -1.949f),
+        new(-1.533f, -1.011f), new(-0.969f, 0.056f),
+    ];
+
+    /// <summary>Where Hunter's down attack sits on Hornet, and how big it is.</summary>
+    private static readonly Vector2 FollowUpPosition = new(0.69f, -0.37f);
+    private const float FollowUpScale = 1.2f;
+
     /// <summary>The full circle drawn by Beast's spinning slash.</summary>
     private static readonly Vector2[] SpinHitbox = Circle(new Vector2(0f, -0.15f), 1.7f, 16);
 
@@ -72,6 +83,9 @@ internal sealed class DrifterMoveset
     internal readonly DownAttack Gale;
 
     private readonly ChargedAttack.Step Strike;
+
+    /// <summary>The dive after an updraft. It isn't in a slot of the moveset, so it's made by hand.</summary>
+    internal readonly Attack FollowUpAttack;
 
     internal static void Setup(CrestData crest) => All.Add(new DrifterMoveset(crest));
 
@@ -141,6 +155,17 @@ internal sealed class DrifterMoveset
             Steps = [Strike],
         };
 
+        FollowUpAttack = new Attack
+        {
+            Name = "Drifter Follow Up",
+            AnimLibrary = DrifterAnimations.Effects,
+            AnimName = DrifterAnimations.FollowUp,
+            Color = Color.white,
+            Hitbox = FollowUpHitbox,
+            Position = FollowUpPosition,
+            KnockbackMult = 0.8f,
+        };
+
         ApplySettings();
         moveset.OnInitialized += OnInitialized;
     }
@@ -192,6 +217,9 @@ internal sealed class DrifterMoveset
 
         Strike.DamageMult = Settings.StrikeDamage.Value;
         Strike.Scale = Vector2.one * Settings.StrikeSize.Value;
+
+        FollowUpAttack.DamageMult = Settings.FollowUpDamage.Value;
+        FollowUpAttack.Scale = Vector2.one * (FollowUpScale * Settings.FollowUpSize.Value);
     }
 
     private HeroConfigNeedleforge CreateHeroConfig()
@@ -302,6 +330,8 @@ internal sealed class DrifterMoveset
                 if (Crest.IsEquipped)
                     hc.parryInvulnTimer = Mathf.Max(hc.parryInvulnTimer, DrifterAnimations.DashSpinTime + 0.05f);
             };
+
+            AddFollowUp(hc, moveset.Slash!.GameObject!.transform.parent);
         }
         catch (Exception e)
         {
@@ -332,6 +362,33 @@ internal sealed class DrifterMoveset
             hc.gameObject.AddComponent<AirSpeed>();
         if (!hc.GetComponent<GustLiftReset>())
             hc.gameObject.AddComponent<GustLiftReset>();
+    }
+
+    /// <summary>Makes the follow-up's attack, which the moveset doesn't make itself.</summary>
+    private void AddFollowUp(HeroController hc, Transform parent)
+    {
+        // Everything has to be set up before the attack's components wake up.
+        GameObject holder = new("Drifter Follow Up Holder");
+        holder.SetActive(false);
+        holder.transform.SetParent(parent, worldPositionStays: false);
+        GameObject dive = FollowUpAttack.CreateGameObject(holder, hc);
+
+        NailSlash slash = dive.GetComponent<NailSlash>();
+        // It bounces Hornet off what it hits instead of pushing her back, and knocks enemies down.
+        slash.dontAddRecoiler = true;
+        slash.EnemyDamager.direction = 270f;
+        foreach (NailSlashTerrainThunk thunk in dive.GetComponentsInChildren<NailSlashTerrainThunk>(true))
+            thunk.doRecoil = false;
+        // Hunter's down attack's sound.
+        AudioSource audio = dive.GetComponent<AudioSource>();
+        Transform? hunter = hc.transform.Find("Attacks/Default/DownSlash");
+        if (hunter && hunter!.TryGetComponent(out AudioSource hunterAudio) && hunterAudio.clip)
+            audio.clip = hunterAudio.clip;
+        else
+            DrifterCrestPlugin.Log.LogWarning("Couldn't find Hunter's down attack sound for the follow-up.");
+        dive.AddComponent<AttackWind>().Setup(slash);
+        dive.AddComponent<FollowUpHit>().Setup(slash);
+        holder.SetActive(true);
     }
 
     private static NailAttackBase Nail(AttackBase attack) => attack.GameObject!.GetComponent<NailAttackBase>();

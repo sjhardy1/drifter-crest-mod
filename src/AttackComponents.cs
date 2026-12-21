@@ -144,7 +144,7 @@ internal sealed class WindPogo : MonoBehaviour
         if (_hc.controlReqlinquished)
         {
             _hc.SetStartWithDownSpikeBounce();
-            PogoHeight.Queue(Settings.PogoHeight.Value);
+            PogoHeight.Queue(Settings.PogoHeight.Value, weighable: true);
             PogoLift.WaitForControl(_hc);
             // The dash attack waits for a frame of its animation that the spin doesn't have
             // before it tells the sprint FSM it hit, so it would only bounce at the end of the
@@ -177,13 +177,17 @@ internal sealed class WindPogo : MonoBehaviour
     private void BounceNow()
     {
         _hc.AffectedByGravity(true);
-        PogoHeight.Queue(Settings.PogoHeight.Value);
+        PogoHeight.Queue(Settings.PogoHeight.Value, weighable: true);
         _hc.DownspikeBounce(false);
-        Lift();
+        Lift(_hc);
     }
 
-    /// <summary>The wind that carries Hornet up.</summary>
-    private void Lift() => Updraft.Play(_hc);
+    /// <summary>The wind that carries Hornet up, after which her next attack can be the follow-up.</summary>
+    internal static void Lift(HeroController hc)
+    {
+        Updraft.Play(hc);
+        FollowUp.Open(hc);
+    }
 
     /// <summary>The states of the "Nail Arts" FSM while the needle strike is going.</summary>
     private static readonly string[] Striking = ["Do Slash", "Do Spin", "Do Lunge", "Lunge Decel", "Set Finished", "Regain Partial Control"];
@@ -230,7 +234,7 @@ internal sealed class PogoLift : MonoBehaviour
         if (!_hc.controlReqlinquished)
         {
             _waiting = false;
-            Updraft.Play(_hc);
+            WindPogo.Lift(_hc);
         }
         // Landing first would turn the bounce into a hop off the floor.
         else if (_hc.CheckTouchingGround())
