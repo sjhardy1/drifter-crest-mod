@@ -1,5 +1,6 @@
 ## v0.2.0
 - Added follow-up attack
+- Added interaction with Weighted Belt (x0.5 updraft height multiplier)
 - Removed updraft FX from down-attacks
 
 ## v0.1.3
