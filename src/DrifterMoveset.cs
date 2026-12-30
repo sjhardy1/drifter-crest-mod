@@ -148,6 +148,7 @@ internal sealed class DrifterMoveset
             UseVanillaSound = VanillaCrest.BEAST,
             KnockbackMult = 1.2f,
             StunDamage = 1.5f,
+            SpecialDamageTypes = HeavyStrike.SpecialTypes,
         };
         moveset.ChargedSlash = new ChargedAttack
         {
@@ -304,6 +305,7 @@ internal sealed class DrifterMoveset
 
             // The needle strike: a swirl of wind all around, and a bounce off enemies.
             NailAttackBase strike = Nail(Strike);
+            HeavyStrike.Apply(strike.EnemyDamager);
             SpinOutwards(strike);
             strike.gameObject.AddComponent<AttackSpin>().Setup(strike, Settings.StrikeSound, spins: 1, time: 0.3f, radius: 1.7f * Settings.StrikeSize.Value,
                 impact: Settings.StrikeImpactSound);

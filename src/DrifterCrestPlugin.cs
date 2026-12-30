@@ -15,6 +15,7 @@ namespace DrifterCrest;
 [BepInDependency("org.silksong-modding.i18n", "1.1.1")]
 // Not needed, but loading after it lets this patch it if it's there: see MultiplayerCrestPatch.
 [BepInDependency(MultiplayerCrestPatch.PluginId, BepInDependency.DependencyFlags.SoftDependency)]
+[BepInDependency(CrestWheelCompat.PluginId, BepInDependency.DependencyFlags.SoftDependency)]
 public partial class DrifterCrestPlugin : BaseUnityPlugin
 {
     // Internal crest names. Written to save files, so don't change them after release.
@@ -66,6 +67,7 @@ public partial class DrifterCrestPlugin : BaseUnityPlugin
 
         Harmony harmony = new(Id);
         Guarded.PatchAll(harmony, typeof(DrifterCrestPlugin).Assembly);
+        CrestWheelCompat.Register();
 
         Logger.LogInfo($"Plugin {Name} ({Id}) has loaded!");
     }

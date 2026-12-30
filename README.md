@@ -134,6 +134,12 @@ some limits that can't be fixed from this mod:
   name with a vanilla one, they see Hunter's version instead.
 - In PvP, your hits on other players are Hunter's attacks, not the Drifter Crest's.
 
+### Crest Wheel
+
+With [Crest Wheel](https://thunderstore.io/c/hollow-knight-silksong/p/BatAtVideoGames/CrestWheel/)
+1.1.4 or later, the Drifter Crest gets its own place on the wheel. Older versions of Crest Wheel
+only know the game's own crests, so the wheel won't open while you wear the Drifter Crest.
+
 ### Other mods
 
 If another mod throws an error, this mod logs it and carries on. A move that runs into an error

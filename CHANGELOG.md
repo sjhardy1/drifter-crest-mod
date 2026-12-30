@@ -1,3 +1,7 @@
+## v0.2.2
+- The needle strike now counts as heavy damage, like the Hunter, Reaper, Beast and Shaman crests' needle strikes
+- Added support for Crest Wheel 1.1.4 and later: the crest, plain or evolved, has its own place on the wheel
+
 ## v0.2.1
 - Fixed dash attacks not working with Silksong Multiplayer (SSMP)
 - Fixed the game locking up when the crest evolved with Silksong Multiplayer (SSMP) installed
